@@ -197,9 +197,6 @@ export function HomeScreen() {
           <Text style={[styles.greeting, { color: colors.textPrimary }]}>
             Halo, {username}
           </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Ringkasan keuangan offline
-          </Text>
         </View>
 
         <View style={styles.headerActions}>
@@ -570,10 +567,6 @@ const styles = StyleSheet.create({
   },
   greeting: {
     ...typography.title,
-  },
-  subtitle: {
-    ...typography.caption,
-    marginTop: 2,
   },
   headerActions: {
     flexDirection: 'row',
