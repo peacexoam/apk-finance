@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
-import { lightColors } from '../theme';
+import { useTheme } from '../theme';
 
 export type MainTabParamList = {
   Home: undefined;
@@ -30,16 +30,19 @@ const TAB_ICONS: Record<keyof MainTabParamList, keyof typeof Ionicons.glyphMap> 
 };
 
 function MainTabs() {
+  const { components } = useTheme();
+  const { tabBar } = components;
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: lightColors.primary,
-        tabBarInactiveTintColor: lightColors.textSecondary,
+        tabBarActiveTintColor: tabBar.activeTint,
+        tabBarInactiveTintColor: tabBar.inactiveTint,
         tabBarStyle: {
-          backgroundColor: lightColors.background,
-          borderTopColor: lightColors.border,
-          height: 62,
+          backgroundColor: tabBar.background,
+          borderTopColor: tabBar.borderTop,
+          height: tabBar.height,
           paddingBottom: 8,
           paddingTop: 6,
         },
@@ -93,8 +96,16 @@ function MainTabs() {
 }
 
 export function RootNavigator() {
+  const { colors } = useTheme();
+
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator
+      screenOptions={{
+        headerShown: false,
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.textPrimary,
+      }}
+    >
       <Stack.Screen name="MainTabs" component={MainTabs} />
       <Stack.Screen
         name="EditProfile"

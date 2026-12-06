@@ -5,7 +5,18 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { initDatabase } from './src/db/database';
 import { RootNavigator } from './src/navigation/RootNavigator';
-import { lightColors, spacing } from './src/theme';
+import { lightColors, spacing, ThemeProvider, useTheme } from './src/theme';
+
+function AppShell() {
+  const { isDark } = useTheme();
+
+  return (
+    <NavigationContainer>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <RootNavigator />
+    </NavigationContainer>
+  );
+}
 
 export default function App() {
   const [isReady, setIsReady] = useState(false);
@@ -35,10 +46,9 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <NavigationContainer>
-        <StatusBar style="dark" />
-        <RootNavigator />
-      </NavigationContainer>
+      <ThemeProvider>
+        <AppShell />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

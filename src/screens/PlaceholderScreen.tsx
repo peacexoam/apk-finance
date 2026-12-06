@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { lightColors, spacing, typography } from '../theme';
+import { spacing, typography, useTheme } from '../theme';
 
 interface PlaceholderScreenProps {
   title: string;
@@ -8,10 +8,14 @@ interface PlaceholderScreenProps {
 }
 
 export function PlaceholderScreen({ title, subtitle }: PlaceholderScreenProps) {
+  const { colors } = useTheme();
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.subtitle}>{subtitle}</Text>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
+      <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+        {subtitle}
+      </Text>
     </View>
   );
 }
@@ -19,19 +23,16 @@ export function PlaceholderScreen({ title, subtitle }: PlaceholderScreenProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: lightColors.background,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.xl,
   },
   title: {
     ...typography.title,
-    color: lightColors.textPrimary,
     marginBottom: spacing.sm,
   },
   subtitle: {
     ...typography.body,
-    color: lightColors.textSecondary,
     textAlign: 'center',
   },
 });
