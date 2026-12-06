@@ -1,7 +1,9 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { useTheme } from '../theme';
 
@@ -21,7 +23,10 @@ export type RootStackParamList = {
 const Tab = createBottomTabNavigator<MainTabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-const TAB_ICONS: Record<keyof MainTabParamList, keyof typeof Ionicons.glyphMap> = {
+const TAB_ICONS_OUTLINE: Record<
+  keyof MainTabParamList,
+  keyof typeof Ionicons.glyphMap
+> = {
   Home: 'home-outline',
   Transactions: 'swap-horizontal-outline',
   Budgets: 'pie-chart-outline',
@@ -29,9 +34,21 @@ const TAB_ICONS: Record<keyof MainTabParamList, keyof typeof Ionicons.glyphMap> 
   Accounts: 'wallet-outline',
 };
 
+const TAB_ICONS_FILLED: Record<
+  keyof MainTabParamList,
+  keyof typeof Ionicons.glyphMap
+> = {
+  Home: 'home',
+  Transactions: 'swap-horizontal',
+  Budgets: 'pie-chart',
+  Analytics: 'bar-chart',
+  Accounts: 'wallet',
+};
+
 function MainTabs() {
-  const { components } = useTheme();
+  const { components, isDark } = useTheme();
   const { tabBar } = components;
+  const insets = useSafeAreaInsets();
 
   return (
     <Tab.Navigator
@@ -39,15 +56,48 @@ function MainTabs() {
         headerShown: false,
         tabBarActiveTintColor: tabBar.activeTint,
         tabBarInactiveTintColor: tabBar.inactiveTint,
-        tabBarStyle: {
-          backgroundColor: tabBar.background,
-          borderTopColor: tabBar.borderTop,
-          height: tabBar.height,
-          paddingBottom: 8,
-          paddingTop: 6,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
+          marginBottom: 4,
         },
-        tabBarIcon: ({ color, size }) => (
-          <Ionicons name={TAB_ICONS[route.name]} size={size} color={color} />
+        tabBarItemStyle: {
+          paddingVertical: 4,
+        },
+        tabBarStyle: {
+          position: 'absolute',
+          left: tabBar.horizontalInset,
+          right: tabBar.horizontalInset,
+          bottom: Math.max(insets.bottom, 8) + tabBar.bottomOffset,
+          height: tabBar.height,
+          borderRadius: tabBar.borderRadius,
+          backgroundColor: tabBar.background,
+          borderWidth: 1,
+          borderTopWidth: 1,
+          borderColor: tabBar.borderColor,
+          paddingHorizontal: 8,
+          ...Platform.select({
+            ios: {
+              shadowColor: tabBar.shadowColor,
+              shadowOffset: { width: 0, height: 8 },
+              shadowOpacity: isDark ? 0.35 : 0.1,
+              shadowRadius: 16,
+            },
+            android: {
+              elevation: 8,
+            },
+          }),
+        },
+        tabBarIcon: ({ color, size, focused }) => (
+          <Ionicons
+            name={
+              focused
+                ? TAB_ICONS_FILLED[route.name]
+                : TAB_ICONS_OUTLINE[route.name]
+            }
+            size={size - 2}
+            color={color}
+          />
         ),
       })}
     >

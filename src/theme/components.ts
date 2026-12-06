@@ -8,10 +8,15 @@ export function createComponentTokens(colors: ThemeColors) {
   return {
     tabBar: {
       background: colors.background,
-      borderTop: colors.border,
+      borderColor: colors.border,
       activeTint: colors.primary,
+      activePillBg: colors.primarySoft,
       inactiveTint: colors.textSecondary,
       height: 64,
+      horizontalInset: spacing.lg,
+      bottomOffset: spacing.md,
+      borderRadius: radius.full,
+      shadowColor: '#000000',
     },
     balanceCard: {
       background: colors.darkCard,
