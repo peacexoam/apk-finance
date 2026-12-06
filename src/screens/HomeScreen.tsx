@@ -20,7 +20,6 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   BudgetSummary,
-  getAccounts,
   getBudgetSummaries,
   getRecentTransactions,
   getTotalBalance,
@@ -60,7 +59,7 @@ export function HomeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [username, setUsername] = useState('Pengguna');
   const [totalBalance, setTotalBalance] = useState(0);
-  const [accountCount, setAccountCount] = useState(0);
+  const [showBalance, setShowBalance] = useState(true);
   const [transactions, setTransactions] = useState<TransactionWithMeta[]>([]);
   const [budgets, setBudgets] = useState<BudgetSummary[]>([]);
 
@@ -73,20 +72,17 @@ export function HomeScreen() {
       }
       setError(null);
 
-      const [profile, balance, accounts, recentTx, budgetList] =
-        await Promise.all([
-          getUserProfile(),
-          getTotalBalance(),
-          getAccounts(),
-          getRecentTransactions(4),
-          getBudgetSummaries(),
-        ]);
+      const [profile, balance, recentTx, budgetList] = await Promise.all([
+        getUserProfile(),
+        getTotalBalance(),
+        getRecentTransactions(4),
+        getBudgetSummaries(),
+      ]);
 
       if (profile?.username) {
         setUsername(profile.username);
       }
       setTotalBalance(balance);
-      setAccountCount(accounts.length);
       setTransactions(recentTx);
       setBudgets(budgetList);
     } catch (err) {
@@ -271,7 +267,10 @@ export function HomeScreen() {
           </Text>
           <Pressable
             accessibilityRole="button"
-            onPress={() => navigation.navigate('Accounts')}
+            accessibilityLabel={
+              showBalance ? 'Sembunyikan saldo' : 'Tampilkan saldo'
+            }
+            onPress={() => setShowBalance((prev) => !prev)}
             hitSlop={touchTarget.hitSlop}
             style={({ pressed }) => [
               styles.accountBadge,
@@ -279,12 +278,12 @@ export function HomeScreen() {
             ]}
           >
             <Ionicons
-              name="wallet-outline"
+              name={showBalance ? 'eye-off-outline' : 'eye-outline'}
               size={iconSizes.sm}
               color={colors.textOnDark}
             />
             <Text style={[styles.accountBadgeText, { color: colors.textOnDark }]}>
-              {accountCount} Akun
+              {showBalance ? 'Hide' : 'See'}
             </Text>
           </Pressable>
         </View>
@@ -295,7 +294,7 @@ export function HomeScreen() {
             { color: components.balanceCard.valueColor },
           ]}
         >
-          {formatRupiah(totalBalance)}
+          {showBalance ? formatRupiah(totalBalance) : '***'}
         </Text>
       </View>
 
