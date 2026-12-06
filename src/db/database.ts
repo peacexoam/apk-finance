@@ -60,6 +60,9 @@ export async function initDatabase(): Promise<void> {
   `);
 
   await seedInitialData(db);
+  await db.runAsync(
+    "UPDATE profile SET username = 'Iqbal', email = 'iqbal@example.com' WHERE id = 1 AND username = 'Alfian'"
+  );
 }
 
 async function seedInitialData(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -79,7 +82,7 @@ async function seedInitialData(db: SQLite.SQLiteDatabase): Promise<void> {
         ('Gaji', 'income', 'cash-outline', '#10B981', NULL);
 
       INSERT OR IGNORE INTO profile (id, username, phone, email, push_notifications, dark_theme)
-      VALUES (1, 'Alfian', '+62 812-3456-7890', 'alfian@example.com', 1, 0);
+      VALUES (1, 'Iqbal', '+62 812-3456-7890', 'iqbal@example.com', 1, 0);
     `);
   }
 }
