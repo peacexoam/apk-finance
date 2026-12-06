@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HomeScreen } from '../screens/HomeScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { useTheme } from '../theme';
 
@@ -101,14 +102,7 @@ function MainTabs() {
         ),
       })}
     >
-      <Tab.Screen name="Home">
-        {() => (
-          <PlaceholderScreen
-            title="Home"
-            subtitle="Ringkasan saldo, riwayat transaksi terbaru, dan ringkasan budget."
-          />
-        )}
-      </Tab.Screen>
+      <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Transactions">
         {() => (
           <PlaceholderScreen
