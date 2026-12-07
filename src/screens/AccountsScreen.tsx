@@ -17,6 +17,10 @@ import {
 } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  CreateAccountModal,
+  TransferModal,
+} from '../components/AccountModals';
 import { useFinance } from '../context/FinanceContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/RootNavigator';
 import {
@@ -57,9 +61,13 @@ export function AccountsScreen() {
     refreshing,
     error,
     refreshAll,
+    addAccount,
+    addTransaction,
   } = useFinance();
 
   const [showBalance, setShowBalance] = useState(true);
+  const [showAddAccount, setShowAddAccount] = useState(false);
+  const [showTransfer, setShowTransfer] = useState(false);
 
   const bottomClearance =
     Math.max(insets.bottom, 8) +
@@ -246,6 +254,67 @@ export function AccountsScreen() {
         >
           {showBalance ? formatRupiah(totalBalance) : '***'}
         </Text>
+      </View>
+
+      {/* Action Buttons: Tambah Akun & Transfer */}
+      <View style={styles.actionRow}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setShowAddAccount(true)}
+          style={({ pressed }) => [
+            styles.actionBtn,
+            {
+              backgroundColor: components.buttonPrimary.background,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <Ionicons
+            name="add-circle-outline"
+            size={iconSizes.md}
+            color={components.buttonPrimary.textColor}
+          />
+          <Text
+            style={[
+              styles.actionBtnText,
+              { color: components.buttonPrimary.textColor },
+            ]}
+          >
+            Tambah Akun
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            if (accounts.length < 2) {
+              Alert.alert(
+                'Transfer Belum Tersedia',
+                'Minimal harus ada 2 akun untuk melakukan transfer antar akun.'
+              );
+              return;
+            }
+            setShowTransfer(true);
+          }}
+          style={({ pressed }) => [
+            styles.actionBtn,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderWidth: 1,
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          <Ionicons
+            name="swap-horizontal-outline"
+            size={iconSizes.md}
+            color={colors.primary}
+          />
+          <Text style={[styles.actionBtnText, { color: colors.primary }]}>
+            Transfer
+          </Text>
+        </Pressable>
       </View>
 
       {/* Daftar Dompet & Rekening */}
@@ -436,6 +505,32 @@ export function AccountsScreen() {
           </View>
         )}
       </View>
+
+      <CreateAccountModal
+        visible={showAddAccount}
+        onClose={() => setShowAddAccount(false)}
+        onSubmit={addAccount}
+      />
+
+      <TransferModal
+        visible={showTransfer}
+        accounts={accounts}
+        onClose={() => setShowTransfer(false)}
+        onSubmit={async ({ fromAccountId, toAccountId, amount, note }) => {
+          const fromAcc = accounts.find((a) => a.id === fromAccountId);
+          const toAcc = accounts.find((a) => a.id === toAccountId);
+          const today = new Date().toISOString().slice(0, 10);
+          await addTransaction({
+            type: 'transfer',
+            amount,
+            title: `Transfer ${fromAcc?.name ?? ''} → ${toAcc?.name ?? ''}`,
+            note: note || null,
+            accountId: fromAccountId,
+            toAccountId,
+            date: today,
+          });
+        }}
+      />
     </ScrollView>
   );
 }
@@ -513,6 +608,24 @@ const styles = StyleSheet.create({
   },
   balanceValue: {
     ...typography.balanceLarge,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginBottom: spacing.xl,
+  },
+  actionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: touchTarget.minSize,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+  },
+  actionBtnText: {
+    ...typography.bodyMedium,
   },
   section: {
     marginBottom: spacing.xl,
