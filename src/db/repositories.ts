@@ -157,3 +157,186 @@ export async function getUserProfile(): Promise<UserProfile | null> {
     darkTheme: row.dark_theme === 1,
   };
 }
+
+
+export interface CreateAccountInput {
+  name: string;
+  type: Account['type'];
+  balance: number;
+}
+
+export interface CreateTransactionInput {
+  type: Transaction['type'];
+  amount: number;
+  title: string;
+  note?: string | null;
+  categoryId?: number | null;
+  accountId: number;
+  toAccountId?: number | null;
+  date: string;
+}
+
+export interface CreateCategoryInput {
+  name: string;
+  type: Category['type'];
+  icon?: string;
+  color?: string;
+  budgetLimit?: number | null;
+}
+
+export async function getCategories(): Promise<Category[]> {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<{
+    id: number;
+    name: string;
+    type: Category['type'];
+    icon: string;
+    color: string;
+    budget_limit: number | null;
+  }>('SELECT id, name, type, icon, color, budget_limit FROM categories ORDER BY id ASC');
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    type: row.type,
+    icon: row.icon,
+    color: row.color,
+    budgetLimit: row.budget_limit,
+  }));
+}
+
+export async function createAccount(input: CreateAccountInput): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync(
+    'INSERT INTO accounts (name, type, balance) VALUES (?, ?, ?)',
+    [input.name.trim(), input.type, input.balance]
+  );
+}
+
+export async function deleteAccount(accountId: number): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync('DELETE FROM accounts WHERE id = ?', [accountId]);
+}
+
+export async function createTransaction(
+  input: CreateTransactionInput
+): Promise<void> {
+  const db = await getDatabase();
+
+  await db.withTransactionAsync(async () => {
+    if (input.type === 'transfer') {
+      if (!input.toAccountId || input.toAccountId === input.accountId) {
+        throw new Error('Akun tujuan transfer harus berbeda dari akun asal.');
+      }
+      await db.runAsync(
+        'UPDATE accounts SET balance = balance - ? WHERE id = ?',
+        [input.amount, input.accountId]
+      );
+      await db.runAsync(
+        'UPDATE accounts SET balance = balance + ? WHERE id = ?',
+        [input.amount, input.toAccountId]
+      );
+    } else if (input.type === 'income') {
+      await db.runAsync(
+        'UPDATE accounts SET balance = balance + ? WHERE id = ?',
+        [input.amount, input.accountId]
+      );
+    } else {
+      await db.runAsync(
+        'UPDATE accounts SET balance = balance - ? WHERE id = ?',
+        [input.amount, input.accountId]
+      );
+    }
+
+    await db.runAsync(
+      `INSERT INTO transactions
+         (type, amount, title, note, category_id, account_id, to_account_id, date)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        input.type,
+        input.amount,
+        input.title.trim(),
+        input.note?.trim() ?? null,
+        input.categoryId ?? null,
+        input.accountId,
+        input.toAccountId ?? null,
+        input.date,
+      ]
+    );
+  });
+}
+
+export async function deleteTransaction(transactionId: number): Promise<void> {
+  const db = await getDatabase();
+
+  await db.withTransactionAsync(async () => {
+    const tx = await db.getFirstAsync<{
+      type: Transaction['type'];
+      amount: number;
+      account_id: number;
+      to_account_id: number | null;
+    }>(
+      'SELECT type, amount, account_id, to_account_id FROM transactions WHERE id = ?',
+      [transactionId]
+    );
+
+    if (!tx) {
+      return;
+    }
+
+    if (tx.type === 'transfer' && tx.to_account_id) {
+      await db.runAsync(
+        'UPDATE accounts SET balance = balance + ? WHERE id = ?',
+        [tx.amount, tx.account_id]
+      );
+      await db.runAsync(
+        'UPDATE accounts SET balance = balance - ? WHERE id = ?',
+        [tx.amount, tx.to_account_id]
+      );
+    } else if (tx.type === 'income') {
+      await db.runAsync(
+        'UPDATE accounts SET balance = balance - ? WHERE id = ?',
+        [tx.amount, tx.account_id]
+      );
+    } else {
+      await db.runAsync(
+        'UPDATE accounts SET balance = balance + ? WHERE id = ?',
+        [tx.amount, tx.account_id]
+      );
+    }
+
+    await db.runAsync('DELETE FROM transactions WHERE id = ?', [transactionId]);
+  });
+}
+
+export async function createCategory(input: CreateCategoryInput): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync(
+    'INSERT INTO categories (name, type, icon, color, budget_limit) VALUES (?, ?, ?, ?, ?)',
+    [
+      input.name.trim(),
+      input.type,
+      input.icon ?? 'pricetag-outline',
+      input.color ?? '#0F766E',
+      input.budgetLimit ?? null,
+    ]
+  );
+}
+
+export async function updateUserProfile(
+  profile: Omit<UserProfile, 'id'>
+): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync(
+    `UPDATE profile
+     SET username = ?, phone = ?, email = ?, push_notifications = ?, dark_theme = ?
+     WHERE id = 1`,
+    [
+      profile.username.trim(),
+      profile.phone.trim(),
+      profile.email.trim(),
+      profile.pushNotifications ? 1 : 0,
+      profile.darkTheme ? 1 : 0,
+    ]
+  );
+}
