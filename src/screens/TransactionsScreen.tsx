@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,6 +17,7 @@ import {
 } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDialog } from '../components/AppDialog';
 import { TransactionModal } from '../components/TransactionModal';
 import { useFinance } from '../context/FinanceContext';
 import { TransactionWithMeta } from '../db/repositories';
@@ -68,6 +68,15 @@ export function TransactionsScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<FilterOption>('all');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedTx, setSelectedTx] = useState<TransactionWithMeta | null>(
+    null
+  );
+  const [confirmDeleteTx, setConfirmDeleteTx] =
+    useState<TransactionWithMeta | null>(null);
+  const [infoDialog, setInfoDialog] = useState<{
+    title: string;
+    message: string;
+  } | null>(null);
 
   const filteredTransactions = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -94,15 +103,19 @@ export function TransactionsScreen() {
     spacing.xl;
 
   const handleTransactionPress = (tx: TransactionWithMeta) => {
+    setSelectedTx(tx);
+  };
+
+  const formatTxDetailMessage = (tx: TransactionWithMeta) => {
     const typeLabel =
       tx.type === 'income'
         ? 'Pemasukan'
         : tx.type === 'transfer'
           ? 'Transfer'
           : 'Pengeluaran';
-    const detailLines = [
+    return [
       `Jenis: ${typeLabel}`,
-      `Nominal: ${formatRupiah(tx.amount)}`,
+      `Nominal: ${showBalance ? formatRupiah(tx.amount) : '***'}`,
       `Akun: ${tx.accountName}`,
       `Tanggal: ${formatDateID(tx.date)}`,
       tx.categoryName ? `Kategori: ${tx.categoryName}` : null,
@@ -110,37 +123,6 @@ export function TransactionsScreen() {
     ]
       .filter(Boolean)
       .join('\n');
-
-    Alert.alert(tx.title, detailLines, [
-      { text: 'Tutup', style: 'cancel' },
-      {
-        text: 'Hapus',
-        style: 'destructive',
-        onPress: () => {
-          Alert.alert(
-            'Hapus Transaksi?',
-            'Saldo akun terkait akan dikembalikan otomatis.',
-            [
-              { text: 'Batal', style: 'cancel' },
-              {
-                text: 'Ya, Hapus',
-                style: 'destructive',
-                onPress: () => {
-                  removeTransaction(tx.id).catch((err) =>
-                    Alert.alert(
-                      'Gagal',
-                      err instanceof Error
-                        ? err.message
-                        : 'Tidak bisa menghapus transaksi.'
-                    )
-                  );
-                },
-              },
-            ]
-          );
-        },
-      },
-    ]);
   };
 
   if (loading && !refreshing) {
@@ -279,10 +261,11 @@ export function TransactionsScreen() {
           accessibilityRole="button"
           onPress={() => {
             if (accounts.length === 0) {
-              Alert.alert(
-                'Belum Ada Akun',
-                'Buat minimal 1 akun di tab Accounts terlebih dahulu.'
-              );
+              setInfoDialog({
+                title: 'Belum Ada Akun',
+                message:
+                  'Buat minimal 1 akun di tab Accounts terlebih dahulu.',
+              });
               return;
             }
             setShowAddModal(true);
@@ -484,6 +467,76 @@ export function TransactionsScreen() {
         categories={categories}
         onClose={() => setShowAddModal(false)}
         onSubmit={addTransaction}
+      />
+
+      <AppDialog
+        visible={selectedTx !== null}
+        tone="info"
+        icon="receipt-outline"
+        title={selectedTx?.title ?? ''}
+        message={selectedTx ? formatTxDetailMessage(selectedTx) : ''}
+        onClose={() => setSelectedTx(null)}
+        actions={[
+          {
+            label: 'Tutup',
+            variant: 'secondary',
+            onPress: () => setSelectedTx(null),
+          },
+          {
+            label: 'Hapus',
+            variant: 'danger',
+            onPress: () => {
+              const target = selectedTx;
+              setSelectedTx(null);
+              if (target) {
+                setConfirmDeleteTx(target);
+              }
+            },
+          },
+        ]}
+      />
+
+      <AppDialog
+        visible={confirmDeleteTx !== null}
+        tone="danger"
+        title="Hapus Transaksi?"
+        message="Saldo akun terkait akan dikembalikan otomatis."
+        onClose={() => setConfirmDeleteTx(null)}
+        actions={[
+          {
+            label: 'Batal',
+            variant: 'secondary',
+            onPress: () => setConfirmDeleteTx(null),
+          },
+          {
+            label: 'Ya, Hapus',
+            variant: 'danger',
+            onPress: () => {
+              const target = confirmDeleteTx;
+              setConfirmDeleteTx(null);
+              if (target) {
+                removeTransaction(target.id).catch((err) =>
+                  setInfoDialog({
+                    title: 'Gagal',
+                    message:
+                      err instanceof Error
+                        ? err.message
+                        : 'Tidak bisa menghapus transaksi.',
+                  })
+                );
+              }
+            },
+          },
+        ]}
+      />
+
+      <AppDialog
+        visible={infoDialog !== null}
+        tone="warning"
+        title={infoDialog?.title ?? ''}
+        message={infoDialog?.message ?? ''}
+        onClose={() => setInfoDialog(null)}
+        actions={[{ label: 'Mengerti', onPress: () => setInfoDialog(null) }]}
       />
     </ScrollView>
   );

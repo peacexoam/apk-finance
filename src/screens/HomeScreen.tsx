@@ -1,7 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -17,6 +16,7 @@ import {
 } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDialog } from '../components/AppDialog';
 import { useFinance } from '../context/FinanceContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/RootNavigator';
 import {
@@ -59,6 +59,7 @@ export function HomeScreen() {
     refreshAll,
   } = useFinance();
 
+  const [notifOpen, setNotifOpen] = useState(false);
   const username = profile?.username ?? 'Pengguna';
   const transactions = recentTransactions.slice(0, 4);
 
@@ -163,12 +164,7 @@ export function HomeScreen() {
             accessibilityRole="button"
             accessibilityLabel="Notifikasi"
             hitSlop={touchTarget.hitSlop}
-            onPress={() =>
-              Alert.alert(
-                'Notifikasi',
-                'Peringatan batas budget akan muncul di sini saat mendekati limit.'
-              )
-            }
+            onPress={() => setNotifOpen(true)}
             style={({ pressed }) => [
               styles.iconButton,
               {
@@ -489,6 +485,16 @@ export function HomeScreen() {
           </View>
         )}
       </View>
+
+      <AppDialog
+        visible={notifOpen}
+        tone="info"
+        icon="notifications-outline"
+        title="Notifikasi"
+        message="Peringatan batas budget akan muncul di sini saat pengeluaran mendekati atau melewati limit."
+        onClose={() => setNotifOpen(false)}
+        actions={[{ label: 'Mengerti', onPress: () => setNotifOpen(false) }]}
+      />
     </ScrollView>
   );
 }

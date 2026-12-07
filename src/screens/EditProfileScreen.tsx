@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,6 +12,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDialog } from '../components/AppDialog';
 import { useFinance } from '../context/FinanceContext';
 import {
   radius,
@@ -39,6 +39,7 @@ export function EditProfileScreen() {
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savedDialog, setSavedDialog] = useState(false);
 
   useEffect(() => {
     if (profile) {
@@ -85,9 +86,7 @@ export function EditProfileScreen() {
         pushNotifications,
         darkTheme,
       });
-      Alert.alert('Berhasil', 'Profil berhasil diperbarui.', [
-        { text: 'OK', onPress: () => navigation.goBack() },
-      ]);
+      setSavedDialog(true);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Gagal menyimpan perubahan profil.'
@@ -256,6 +255,26 @@ export function EditProfileScreen() {
           </Text>
         </Pressable>
       </ScrollView>
+
+      <AppDialog
+        visible={savedDialog}
+        tone="success"
+        title="Profil Disimpan"
+        message="Perubahan profil dan preferensi tema kamu sudah tersimpan."
+        onClose={() => {
+          setSavedDialog(false);
+          navigation.goBack();
+        }}
+        actions={[
+          {
+            label: 'Selesai',
+            onPress: () => {
+              setSavedDialog(false);
+              navigation.goBack();
+            },
+          },
+        ]}
+      />
     </KeyboardAvoidingView>
   );
 }

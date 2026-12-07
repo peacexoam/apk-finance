@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -21,6 +20,7 @@ import {
   CreateAccountModal,
   TransferModal,
 } from '../components/AccountModals';
+import { AppDialog } from '../components/AppDialog';
 import { useFinance } from '../context/FinanceContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/RootNavigator';
 import {
@@ -68,6 +68,10 @@ export function AccountsScreen() {
 
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
+  const [dialogInfo, setDialogInfo] = useState<{
+    title: string;
+    message: string;
+  } | null>(null);
 
   const bottomClearance =
     Math.max(insets.bottom, 8) +
@@ -159,10 +163,11 @@ export function AccountsScreen() {
             accessibilityLabel="Notifikasi"
             hitSlop={touchTarget.hitSlop}
             onPress={() =>
-              Alert.alert(
-                'Notifikasi',
-                'Peringatan batas budget akan muncul di sini saat mendekati limit.'
-              )
+              setDialogInfo({
+                title: 'Notifikasi',
+                message:
+                  'Peringatan batas budget akan muncul di sini saat mendekati limit.',
+              })
             }
             style={({ pressed }) => [
               styles.iconButton,
@@ -267,10 +272,11 @@ export function AccountsScreen() {
           accessibilityRole="button"
           onPress={() => {
             if (accounts.length < 2) {
-              Alert.alert(
-                'Transfer Belum Tersedia',
-                'Minimal harus ada 2 akun untuk melakukan transfer antar akun.'
-              );
+              setDialogInfo({
+                title: 'Transfer Belum Tersedia',
+                message:
+                  'Minimal harus ada 2 akun untuk melakukan transfer antar akun.',
+              });
               return;
             }
             setShowTransfer(true);
@@ -508,6 +514,15 @@ export function AccountsScreen() {
             date: today,
           });
         }}
+      />
+
+      <AppDialog
+        visible={dialogInfo !== null}
+        tone="info"
+        title={dialogInfo?.title ?? ''}
+        message={dialogInfo?.message ?? ''}
+        onClose={() => setDialogInfo(null)}
+        actions={[{ label: 'Mengerti', onPress: () => setDialogInfo(null) }]}
       />
     </ScrollView>
   );

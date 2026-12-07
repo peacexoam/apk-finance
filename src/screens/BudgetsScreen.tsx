@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -17,6 +16,7 @@ import {
 } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppDialog } from '../components/AppDialog';
 import { BudgetModal } from '../components/BudgetModal';
 import { useFinance } from '../context/FinanceContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/RootNavigator';
@@ -60,6 +60,7 @@ export function BudgetsScreen() {
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [deleteCatId, setDeleteCatId] = useState<number | null>(null);
 
   const summary = useMemo(() => {
     let totalLimit = 0;
@@ -474,21 +475,35 @@ export function BudgetsScreen() {
         }}
         onUpdateLimit={editCategoryBudget}
         onDelete={async (categoryId) => {
-          Alert.alert(
-            'Hapus Kategori?',
-            'Transaksi lama tetap tersimpan tanpa kategori.',
-            [
-              { text: 'Batal', style: 'cancel' },
-              {
-                text: 'Hapus',
-                style: 'destructive',
-                onPress: () => {
-                  removeCategory(categoryId).catch(() => undefined);
-                },
-              },
-            ]
-          );
+          setModalVisible(false);
+          setDeleteCatId(categoryId);
         }}
+      />
+
+      <AppDialog
+        visible={deleteCatId !== null}
+        tone="danger"
+        title="Hapus Kategori?"
+        message="Transaksi lama tetap tersimpan tanpa kategori."
+        onClose={() => setDeleteCatId(null)}
+        actions={[
+          {
+            label: 'Batal',
+            variant: 'secondary',
+            onPress: () => setDeleteCatId(null),
+          },
+          {
+            label: 'Hapus',
+            variant: 'danger',
+            onPress: () => {
+              const targetId = deleteCatId;
+              setDeleteCatId(null);
+              if (targetId !== null) {
+                removeCategory(targetId).catch(() => undefined);
+              }
+            },
+          },
+        ]}
       />
     </ScrollView>
   );
