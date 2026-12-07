@@ -18,8 +18,9 @@ const BAR_HEIGHT = 60;
 const CORNER_RADIUS = 22;
 const INNER_HORIZONTAL_PAD = 24;
 const BUBBLE_SIZE = 46;
-const NOTCH_HALF_WIDTH = 31;
-const NOTCH_DEPTH = 48;
+const BUBBLE_TOP = -2;
+const CRADLE_RADIUS = BUBBLE_SIZE / 2 + 5; // Concentric 5px gap around bubble
+const SHOULDER_OFFSET = CRADLE_RADIUS + 10;
 
 const TAB_ICONS: Record<
   string,
@@ -62,22 +63,19 @@ function buildNotchPath(
   }
 
   const r = Math.min(CORNER_RADIUS, height / 2);
-  const s = Math.max(r, centerX - NOTCH_HALF_WIDTH);
-  const e = Math.min(width - r, centerX + NOTCH_HALF_WIDTH);
-  const mid = Math.max(s + 4, Math.min(e - 4, centerX));
-  const d = NOTCH_DEPTH;
-
-  const c1x = s + (mid - s) * 0.45;
-  const c2x = mid - (mid - s) * 0.55;
-  const c3x = mid + (e - mid) * 0.55;
-  const c4x = e - (e - mid) * 0.45;
+  const bubbleCenterY = BUBBLE_TOP + BUBBLE_SIZE / 2;
+  const arcLeftX = centerX - CRADLE_RADIUS;
+  const arcRightX = centerX + CRADLE_RADIUS;
+  const s = Math.max(r, centerX - SHOULDER_OFFSET);
+  const e = Math.min(width - r, centerX + SHOULDER_OFFSET);
 
   return [
     `M 0 ${r}`,
     `A ${r} ${r} 0 0 1 ${r} 0`,
     `L ${s} 0`,
-    `C ${c1x} 0, ${c2x} ${d}, ${mid} ${d}`,
-    `C ${c3x} ${d}, ${c4x} 0, ${e} 0`,
+    `C ${s + 8} 0, ${arcLeftX} 6, ${arcLeftX} ${bubbleCenterY}`,
+    `A ${CRADLE_RADIUS} ${CRADLE_RADIUS} 0 0 0 ${arcRightX} ${bubbleCenterY}`,
+    `C ${arcRightX} 6, ${e - 8} 0, ${e} 0`,
     `L ${width - r} 0`,
     `A ${r} ${r} 0 0 1 ${width} ${r}`,
     `L ${width} ${height - r}`,
@@ -316,7 +314,7 @@ const styles = StyleSheet.create({
   },
   bubbleContainer: {
     position: 'absolute',
-    top: -2,
+    top: BUBBLE_TOP,
     left: 0,
     width: BUBBLE_SIZE,
     height: BUBBLE_SIZE,
