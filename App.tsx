@@ -7,13 +7,16 @@ import {
 } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { FinanceProvider } from './src/context/FinanceContext';
+import { AnimatedSplash } from './src/components/AnimatedSplash';
+import { FinanceProvider, useFinance } from './src/context/FinanceContext';
 import { initDatabase } from './src/db/database';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { lightColors, spacing, ThemeProvider, useTheme } from './src/theme';
 
 function AppShell() {
   const { isDark, colors } = useTheme();
+  const { loading } = useFinance();
+  const [splashFinished, setSplashFinished] = useState(false);
   const baseNavTheme = isDark ? DarkTheme : DefaultTheme;
   const navTheme = {
     ...baseNavTheme,
@@ -28,10 +31,18 @@ function AppShell() {
   };
 
   return (
-    <NavigationContainer theme={navTheme}>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
-      <RootNavigator />
-    </NavigationContainer>
+    <View style={styles.root}>
+      <NavigationContainer theme={navTheme}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <RootNavigator />
+      </NavigationContainer>
+      {!splashFinished && (
+        <AnimatedSplash
+          ready={!loading}
+          onFinish={() => setSplashFinished(true)}
+        />
+      )}
+    </View>
   );
 }
 
@@ -73,6 +84,9 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   centered: {
     flex: 1,
     alignItems: 'center',
