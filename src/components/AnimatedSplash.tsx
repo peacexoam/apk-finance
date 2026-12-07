@@ -29,8 +29,13 @@ export function AnimatedSplash({ ready, onFinish }: AnimatedSplashProps) {
   const titleTranslateY = useRef(new Animated.Value(10)).current;
   const overlayOpacity = useRef(new Animated.Value(1)).current;
 
+  const readyRef = useRef(ready);
+  readyRef.current = ready;
+
   const animDoneRef = useRef(false);
   const exitedRef = useRef(false);
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
 
   const triggerExit = useRef(() => {
     if (exitedRef.current) {
@@ -43,7 +48,7 @@ export function AnimatedSplash({ ready, onFinish }: AnimatedSplashProps) {
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start(() => {
-      onFinish();
+      onFinishRef.current();
     });
   }).current;
 
@@ -70,7 +75,7 @@ export function AnimatedSplash({ ready, onFinish }: AnimatedSplashProps) {
       ]),
       Animated.timing(lineDash, {
         toValue: 0,
-        duration: 520,
+        duration: 550,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: false,
       }),
@@ -92,24 +97,19 @@ export function AnimatedSplash({ ready, onFinish }: AnimatedSplashProps) {
           useNativeDriver: true,
         }),
       ]),
-      Animated.delay(350),
-    ]).start(() => {
+      Animated.delay(650),
+    ]).start(({ finished }) => {
+      if (!finished) {
+        return;
+      }
       animDoneRef.current = true;
-      if (ready) {
+      if (readyRef.current) {
         triggerExit();
       }
     });
-  }, [
-    headOpacity,
-    lineDash,
-    logoOpacity,
-    logoScale,
-    logoTranslateY,
-    ready,
-    titleOpacity,
-    titleTranslateY,
-    triggerExit,
-  ]);
+    // Jalankan sekuens animasi sekali saat splash mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (ready && animDoneRef.current) {
@@ -186,7 +186,7 @@ export function AnimatedSplash({ ready, onFinish }: AnimatedSplashProps) {
               strokeWidth={11}
               strokeLinecap="round"
               strokeLinejoin="round"
-              strokeDasharray="120"
+              strokeDasharray={[120, 120]}
               strokeDashoffset={lineDash}
             />
             <AnimatedPath
@@ -205,7 +205,7 @@ export function AnimatedSplash({ ready, onFinish }: AnimatedSplashProps) {
               strokeWidth={5.5}
               strokeLinecap="round"
               strokeLinejoin="round"
-              strokeDasharray="120"
+              strokeDasharray={[120, 120]}
               strokeDashoffset={lineDash}
             />
             <AnimatedPath
