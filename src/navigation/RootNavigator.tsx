@@ -3,8 +3,10 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { FloatingBubbleTabBar } from '../components/FloatingBubbleTabBar';
 import { AccountsScreen } from '../screens/AccountsScreen';
+import { EditProfileScreen } from '../screens/EditProfileScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
+import { TransactionsScreen } from '../screens/TransactionsScreen';
 import { useTheme } from '../theme';
 
 export type MainTabParamList = {
@@ -30,14 +32,7 @@ function MainTabs() {
       screenOptions={{ headerShown: false }}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
-      <Tab.Screen name="Transactions">
-        {() => (
-          <PlaceholderScreen
-            title="Transactions"
-            subtitle="Daftar seluruh transaksi dengan pencarian dan filter."
-          />
-        )}
-      </Tab.Screen>
+      <Tab.Screen name="Transactions" component={TransactionsScreen} />
       <Tab.Screen name="Budgets">
         {() => (
           <PlaceholderScreen
@@ -73,15 +68,9 @@ export function RootNavigator() {
       <Stack.Screen name="MainTabs" component={MainTabs} />
       <Stack.Screen
         name="EditProfile"
+        component={EditProfileScreen}
         options={{ headerShown: true, title: 'Edit My Profile' }}
-      >
-        {() => (
-          <PlaceholderScreen
-            title="Edit My Profile"
-            subtitle="Pengaturan akun lokal, notifikasi, dan tema gelap."
-          />
-        )}
-      </Stack.Screen>
+      />
     </Stack.Navigator>
   );
 }
