@@ -17,7 +17,15 @@ import {
 } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, {
+  Circle,
+  Defs,
+  Line,
+  LinearGradient as SvgLinearGradient,
+  Path,
+  Stop,
+  Text as SvgText,
+} from 'react-native-svg';
 import { useFinance } from '../context/FinanceContext';
 import {
   AnalyticsPeriod,
@@ -47,20 +55,71 @@ const PERIOD_OPTIONS: { value: AnalyticsPeriod; label: string }[] = [
   { value: 'yearly', label: 'Tahunan' },
 ];
 
-const CHART_HEIGHT = 170;
-const CHART_TOP_PAD = 14;
-const CHART_BOTTOM_PAD = 26;
+const CHART_HEIGHT = 190;
+const CHART_TOP_PAD = 18;
+const CHART_BOTTOM_PAD = 28;
+const CHART_LEFT_PAD = 44;
+const CHART_RIGHT_PAD = 12;
+
+interface Point {
+  x: number;
+  y: number;
+  label: string;
+  balance: number;
+}
+
+function formatCompactRp(value: number): string {
+  const abs = Math.abs(value);
+  const sign = value < 0 ? '-' : '';
+  if (abs >= 1_000_000) {
+    return `${sign}${(abs / 1_000_000).toFixed(1).replace(/\.0$/, '')}jt`;
+  }
+  if (abs >= 1_000) {
+    return `${sign}${Math.round(abs / 1_000)}rb`;
+  }
+  return `${sign}${Math.round(abs)}`;
+}
+
+/** Membuat kurva halus (smooth cubic bezier) melewati seluruh titik */
+function buildSmoothLinePath(points: Point[]): string {
+  if (points.length === 0) {
+    return '';
+  }
+  if (points.length === 1) {
+    return `M ${points[0].x} ${points[0].y}`;
+  }
+
+  const parts: string[] = [`M ${points[0].x} ${points[0].y}`];
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i];
+    const p1 = points[i + 1];
+    const midX = (p0.x + p1.x) / 2;
+    parts.push(`C ${midX} ${p0.y}, ${midX} ${p1.y}, ${p1.x} ${p1.y}`);
+  }
+  return parts.join(' ');
+}
+
+function buildSmoothAreaPath(points: Point[], baselineY: number): string {
+  if (points.length === 0) {
+    return '';
+  }
+  const line = buildSmoothLinePath(points);
+  const last = points[points.length - 1];
+  const first = points[0];
+  return `${line} L ${last.x} ${baselineY} L ${first.x} ${baselineY} Z`;
+}
 
 export function AnalyticsScreen() {
   const navigation = useNavigation<AnalyticsNavProp>();
   const insets = useSafeAreaInsets();
   const { colors, components } = useTheme();
-  const { recentTransactions, refreshAll } = useFinance();
+  const { recentTransactions, totalBalance, refreshAll } = useFinance();
 
   const [period, setPeriod] = useState<AnalyticsPeriod>('daily');
   const [summary, setSummary] = useState<AnalyticsSummary>({
     totalIncome: 0,
     totalExpense: 0,
+    currentBalance: totalBalance,
     buckets: [],
   });
   const [loading, setLoading] = useState(true);
@@ -93,7 +152,7 @@ export function AnalyticsScreen() {
 
   useEffect(() => {
     loadAnalytics(period, false);
-  }, [period, recentTransactions, loadAnalytics]);
+  }, [period, recentTransactions, totalBalance, loadAnalytics]);
 
   const handleRefresh = async () => {
     await refreshAll(true);
@@ -113,13 +172,33 @@ export function AnalyticsScreen() {
     components.tabBar.height +
     spacing.xl;
 
-  const hasData = summary.totalIncome > 0 || summary.totalExpense > 0;
   const netCashFlow = summary.totalIncome - summary.totalExpense;
-  const maxBucketVal = Math.max(
-    1,
-    ...summary.buckets.map((b) => Math.max(b.income, b.expense))
-  );
   const plotHeight = CHART_HEIGHT - CHART_TOP_PAD - CHART_BOTTOM_PAD;
+  const baselineY = CHART_TOP_PAD + plotHeight;
+  const plotWidth = Math.max(1, chartWidth - CHART_LEFT_PAD - CHART_RIGHT_PAD);
+
+  const balances = summary.buckets.map((b) => b.balance);
+  const rawMin = balances.length > 0 ? Math.min(...balances) : 0;
+  const rawMax = balances.length > 0 ? Math.max(...balances) : 0;
+  const span = rawMax - rawMin;
+  const yPad = span > 0 ? span * 0.25 : Math.max(50_000, Math.abs(rawMax) * 0.1);
+  const yMin = rawMin - yPad;
+  const yMax = rawMax + yPad;
+  const yRange = Math.max(1, yMax - yMin);
+
+  const points: Point[] = summary.buckets.map((bucket, idx) => {
+    const x =
+      summary.buckets.length <= 1
+        ? CHART_LEFT_PAD + plotWidth / 2
+        : CHART_LEFT_PAD + (idx / (summary.buckets.length - 1)) * plotWidth;
+    const ratio = (bucket.balance - yMin) / yRange;
+    const y = baselineY - ratio * plotHeight;
+    return { x, y, label: bucket.label, balance: bucket.balance };
+  });
+
+  const linePath = buildSmoothLinePath(points);
+  const areaPath = buildSmoothAreaPath(points, baselineY);
+  const midYVal = (yMin + yMax) / 2;
 
   return (
     <ScrollView
@@ -195,7 +274,7 @@ export function AnalyticsScreen() {
         })}
       </View>
 
-      {/* Dark Chart Card */}
+      {/* Dark Line Chart Card */}
       <View
         style={[
           styles.chartCard,
@@ -207,47 +286,23 @@ export function AnalyticsScreen() {
         ]}
       >
         <View style={styles.chartHeader}>
-          <Text
-            style={[
-              styles.chartTitle,
-              { color: components.balanceCard.valueColor },
-            ]}
-          >
-            Pemasukan & Pengeluaran
-          </Text>
-          <View style={styles.legendRow}>
-            <View style={styles.legendItem}>
-              <View
-                style={[
-                  styles.legendDot,
-                  { backgroundColor: colors.incomeFill },
-                ]}
-              />
-              <Text
-                style={[
-                  styles.legendText,
-                  { color: components.balanceCard.titleColor },
-                ]}
-              >
-                Masuk
-              </Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View
-                style={[
-                  styles.legendDot,
-                  { backgroundColor: colors.expenseFill },
-                ]}
-              />
-              <Text
-                style={[
-                  styles.legendText,
-                  { color: components.balanceCard.titleColor },
-                ]}
-              >
-                Keluar
-              </Text>
-            </View>
+          <View>
+            <Text
+              style={[
+                styles.chartTitle,
+                { color: components.balanceCard.valueColor },
+              ]}
+            >
+              Perkembangan Saldo
+            </Text>
+            <Text
+              style={[
+                styles.chartSubtitle,
+                { color: components.balanceCard.titleColor },
+              ]}
+            >
+              Saldo saat ini: {formatRupiah(summary.currentBalance)}
+            </Text>
           </View>
         </View>
 
@@ -258,72 +313,101 @@ export function AnalyticsScreen() {
             <Text style={[styles.chartMessage, { color: colors.expenseFill }]}>
               {error}
             </Text>
-          ) : !hasData ? (
+          ) : points.length === 0 ? (
             <Text
               style={[
                 styles.chartMessage,
                 { color: components.balanceCard.titleColor },
               ]}
             >
-              Belum ada pemasukan atau pengeluaran pada periode ini.
+              Belum ada data saldo untuk periode ini.
             </Text>
           ) : (
             chartWidth > 0 && (
               <Svg width={chartWidth} height={CHART_HEIGHT}>
-                <Line
-                  x1={0}
-                  y1={CHART_TOP_PAD + plotHeight}
-                  x2={chartWidth}
-                  y2={CHART_TOP_PAD + plotHeight}
-                  stroke="rgba(255,255,255,0.16)"
-                  strokeWidth={1}
-                />
-                {summary.buckets.map((bucket, index) => {
-                  const groupWidth = chartWidth / summary.buckets.length;
-                  const barWidth = Math.min(14, Math.max(6, groupWidth * 0.24));
-                  const groupCenter = groupWidth * index + groupWidth / 2;
-                  const incomeHeight =
-                    bucket.income > 0
-                      ? Math.max(4, (bucket.income / maxBucketVal) * plotHeight)
-                      : 0;
-                  const expenseHeight =
-                    bucket.expense > 0
-                      ? Math.max(
-                          4,
-                          (bucket.expense / maxBucketVal) * plotHeight
-                        )
-                      : 0;
+                <Defs>
+                  <SvgLinearGradient
+                    id="balanceAreaGrad"
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                  >
+                    <Stop
+                      offset="0%"
+                      stopColor={colors.primaryAccent}
+                      stopOpacity="0.38"
+                    />
+                    <Stop
+                      offset="100%"
+                      stopColor={colors.primaryAccent}
+                      stopOpacity="0.02"
+                    />
+                  </SvgLinearGradient>
+                </Defs>
 
+                {/* Gridlines + Y-axis labels */}
+                {[
+                  { y: CHART_TOP_PAD, val: yMax },
+                  { y: CHART_TOP_PAD + plotHeight / 2, val: midYVal },
+                  { y: baselineY, val: yMin },
+                ].map((tick, i) => (
+                  <React.Fragment key={`y-${i}`}>
+                    <Line
+                      x1={CHART_LEFT_PAD}
+                      y1={tick.y}
+                      x2={chartWidth - CHART_RIGHT_PAD}
+                      y2={tick.y}
+                      stroke="rgba(255,255,255,0.12)"
+                      strokeDasharray="4 4"
+                      strokeWidth={1}
+                    />
+                    <SvgText
+                      x={CHART_LEFT_PAD - 6}
+                      y={tick.y + 4}
+                      fill={components.balanceCard.titleColor}
+                      fontSize={10}
+                      textAnchor="end"
+                    >
+                      {formatCompactRp(tick.val)}
+                    </SvgText>
+                  </React.Fragment>
+                ))}
+
+                {/* Area gradient + Smooth single line */}
+                <Path d={areaPath} fill="url(#balanceAreaGrad)" />
+                <Path
+                  d={linePath}
+                  fill="none"
+                  stroke={colors.primaryAccent}
+                  strokeWidth={2.5}
+                />
+
+                {/* Data points & X-axis labels */}
+                {points.map((pt, index) => {
+                  const isLast = index === points.length - 1;
                   return (
-                    <React.Fragment key={`${bucket.label}-${index}`}>
-                      {incomeHeight > 0 && (
-                        <Rect
-                          x={groupCenter - barWidth - 2}
-                          y={CHART_TOP_PAD + plotHeight - incomeHeight}
-                          width={barWidth}
-                          height={incomeHeight}
-                          rx={4}
-                          fill={colors.incomeFill}
-                        />
-                      )}
-                      {expenseHeight > 0 && (
-                        <Rect
-                          x={groupCenter + 2}
-                          y={CHART_TOP_PAD + plotHeight - expenseHeight}
-                          width={barWidth}
-                          height={expenseHeight}
-                          rx={4}
-                          fill={colors.expenseFill}
-                        />
-                      )}
+                    <React.Fragment key={`${pt.label}-${index}`}>
+                      <Circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={isLast ? 4.5 : 3}
+                        fill={
+                          isLast
+                            ? components.balanceCard.valueColor
+                            : colors.primaryAccent
+                        }
+                        stroke={colors.primaryAccent}
+                        strokeWidth={isLast ? 2 : 0}
+                      />
                       <SvgText
-                        x={groupCenter}
+                        x={pt.x}
                         y={CHART_HEIGHT - 6}
                         fill={components.balanceCard.titleColor}
                         fontSize={11}
                         textAnchor="middle"
                       >
-                        {bucket.label}
+                        {pt.label}
                       </SvgText>
                     </React.Fragment>
                   );
@@ -459,22 +543,10 @@ const styles = StyleSheet.create({
   chartTitle: {
     ...typography.bodyMedium,
   },
-  legendRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  legendDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  legendText: {
+  chartSubtitle: {
     ...typography.caption,
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
   },
   chartArea: {
     minHeight: CHART_HEIGHT,
