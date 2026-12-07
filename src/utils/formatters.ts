@@ -50,3 +50,19 @@ export function getBudgetStatus(spent: number, limit: number): BudgetStatus {
   }
   return 'still_safe';
 }
+
+/** Format string angka mentah menjadi pemisah ribuan titik, contoh: "1000000" -> "1.000.000" */
+export function formatThousandsInput(raw: string): string {
+  const digits = raw.replace(/[^0-9]/g, '');
+  if (!digits) {
+    return '';
+  }
+  const normalized = digits.replace(/^0+(?=\d)/, '');
+  return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** Konversi teks nominal terformat menjadi angka murni */
+export function parseCurrencyInput(formatted: string): number {
+  const digits = formatted.replace(/[^0-9]/g, '');
+  return digits ? Number(digits) : 0;
+}
