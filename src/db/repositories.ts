@@ -328,9 +328,14 @@ export async function updateUserProfile(
 ): Promise<void> {
   const db = await getDatabase();
   await db.runAsync(
-    `UPDATE profile
-     SET username = ?, phone = ?, email = ?, push_notifications = ?, dark_theme = ?
-     WHERE id = 1`,
+    `INSERT INTO profile (id, username, phone, email, push_notifications, dark_theme)
+     VALUES (1, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       username = excluded.username,
+       phone = excluded.phone,
+       email = excluded.email,
+       push_notifications = excluded.push_notifications,
+       dark_theme = excluded.dark_theme`,
     [
       profile.username.trim(),
       profile.phone.trim(),

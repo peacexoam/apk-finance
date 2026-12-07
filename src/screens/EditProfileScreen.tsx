@@ -52,9 +52,20 @@ export function EditProfileScreen() {
 
   const initial = (username.trim().charAt(0) || 'I').toUpperCase();
 
-  const handleToggleDark = (value: boolean) => {
+  const handleToggleDark = async (value: boolean) => {
     setDarkTheme(value);
     setDarkMode(value);
+    try {
+      await saveProfile({
+        username: username.trim() || 'Iqbal',
+        phone: phone.trim(),
+        email: email.trim(),
+        pushNotifications,
+        darkTheme: value,
+      });
+    } catch {
+      // Tetap pertahankan state UI; error akan tampil jika user menekan Update Profile
+    }
   };
 
   const handleSave = async () => {

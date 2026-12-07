@@ -1,4 +1,10 @@
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
 import { darkColors, lightColors, ThemeColors } from './colors';
 import { ComponentTokens, createComponentTokens } from './components';
 
@@ -17,8 +23,19 @@ interface ThemeProviderProps {
   children: React.ReactNode;
 }
 
-export function ThemeProvider({ initialDark = false, children }: ThemeProviderProps) {
+export function ThemeProvider({
+  initialDark = false,
+  children,
+}: ThemeProviderProps) {
   const [isDark, setIsDark] = useState(initialDark);
+
+  const toggleTheme = useCallback(() => {
+    setIsDark((prev) => !prev);
+  }, []);
+
+  const setDarkMode = useCallback((enabled: boolean) => {
+    setIsDark(enabled);
+  }, []);
 
   const value = useMemo<ThemeContextValue>(() => {
     const colors = isDark ? darkColors : lightColors;
@@ -26,12 +43,14 @@ export function ThemeProvider({ initialDark = false, children }: ThemeProviderPr
       isDark,
       colors,
       components: createComponentTokens(colors),
-      toggleTheme: () => setIsDark((prev) => !prev),
-      setDarkMode: (enabled: boolean) => setIsDark(enabled),
+      toggleTheme,
+      setDarkMode,
     };
-  }, [isDark]);
+  }, [isDark, toggleTheme, setDarkMode]);
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+  );
 }
 
 export function useTheme(): ThemeContextValue {
