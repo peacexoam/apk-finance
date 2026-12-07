@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AccountsScreen } from '../screens/AccountsScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { useTheme } from '../theme';
@@ -127,14 +128,7 @@ function MainTabs() {
           />
         )}
       </Tab.Screen>
-      <Tab.Screen name="Accounts">
-        {() => (
-          <PlaceholderScreen
-            title="Accounts"
-            subtitle="Kelola dompet, rekening bank, dan transfer antar akun."
-          />
-        )}
-      </Tab.Screen>
+      <Tab.Screen name="Accounts" component={AccountsScreen} />
     </Tab.Navigator>
   );
 }
