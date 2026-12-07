@@ -18,8 +18,8 @@ const BAR_HEIGHT = 62;
 const CORNER_RADIUS = 24;
 const INNER_HORIZONTAL_PAD = 14;
 const BUBBLE_SIZE = 52;
-const NOTCH_HALF_WIDTH = 34;
-const NOTCH_DEPTH = 26;
+const NOTCH_HALF_WIDTH = 42;
+const NOTCH_DEPTH = 38;
 
 const TAB_ICONS: Record<
   string,
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   },
   bubbleContainer: {
     position: 'absolute',
-    top: -18,
+    top: -10,
     left: 0,
     width: BUBBLE_SIZE,
     height: BUBBLE_SIZE,
