@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   LayoutChangeEvent,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -112,7 +113,7 @@ function buildSmoothAreaPath(points: Point[], baselineY: number): string {
 export function AnalyticsScreen() {
   const navigation = useNavigation<AnalyticsNavProp>();
   const insets = useSafeAreaInsets();
-  const { colors, components } = useTheme();
+  const { colors, components, isDark } = useTheme();
   const { recentTransactions, totalBalance, showBalance, refreshAll } =
     useFinance();
 
@@ -275,32 +276,37 @@ export function AnalyticsScreen() {
         })}
       </View>
 
-      {/* Dark Line Chart Card */}
+      {/* Adaptive Line Chart Card (Putih + Border + Shadow di Light Mode, Gelap di Dark Mode) */}
       <View
         style={[
           styles.chartCard,
           {
-            backgroundColor: components.balanceCard.background,
+            backgroundColor: isDark ? colors.surface : colors.background,
+            borderColor: colors.border,
+            borderWidth: 1,
             borderRadius: components.balanceCard.borderRadius,
             padding: components.balanceCard.padding,
           },
+          Platform.select({
+            ios: {
+              shadowColor: '#000000',
+              shadowOffset: { width: 0, height: 6 },
+              shadowOpacity: isDark ? 0.35 : 0.06,
+              shadowRadius: 14,
+            },
+            android: {
+              elevation: 4,
+            },
+          }),
         ]}
       >
         <View style={styles.chartHeader}>
           <View>
-            <Text
-              style={[
-                styles.chartTitle,
-                { color: components.balanceCard.valueColor },
-              ]}
-            >
+            <Text style={[styles.chartTitle, { color: colors.textPrimary }]}>
               Perkembangan Saldo
             </Text>
             <Text
-              style={[
-                styles.chartSubtitle,
-                { color: components.balanceCard.titleColor },
-              ]}
+              style={[styles.chartSubtitle, { color: colors.textSecondary }]}
             >
               Saldo saat ini:{' '}
               {showBalance ? formatRupiah(summary.currentBalance) : '***'}
@@ -310,18 +316,13 @@ export function AnalyticsScreen() {
 
         <View onLayout={handleChartLayout} style={styles.chartArea}>
           {loading ? (
-            <ActivityIndicator size="small" color={colors.primaryAccent} />
+            <ActivityIndicator size="small" color={colors.primary} />
           ) : error ? (
-            <Text style={[styles.chartMessage, { color: colors.expenseFill }]}>
+            <Text style={[styles.chartMessage, { color: colors.expense }]}>
               {error}
             </Text>
           ) : points.length === 0 ? (
-            <Text
-              style={[
-                styles.chartMessage,
-                { color: components.balanceCard.titleColor },
-              ]}
-            >
+            <Text style={[styles.chartMessage, { color: colors.textSecondary }]}>
               Belum ada data saldo untuk periode ini.
             </Text>
           ) : (
@@ -338,7 +339,7 @@ export function AnalyticsScreen() {
                     <Stop
                       offset="0%"
                       stopColor={colors.primaryAccent}
-                      stopOpacity="0.38"
+                      stopOpacity={isDark ? '0.35' : '0.26'}
                     />
                     <Stop
                       offset="100%"
@@ -360,14 +361,14 @@ export function AnalyticsScreen() {
                       y1={tick.y}
                       x2={chartWidth - CHART_RIGHT_PAD}
                       y2={tick.y}
-                      stroke="rgba(255,255,255,0.12)"
+                      stroke={colors.border}
                       strokeDasharray="4 4"
                       strokeWidth={1}
                     />
                     <SvgText
                       x={CHART_LEFT_PAD - 6}
                       y={tick.y + 4}
-                      fill={components.balanceCard.titleColor}
+                      fill={colors.textSecondary}
                       fontSize={10}
                       textAnchor="end"
                     >
@@ -381,13 +382,16 @@ export function AnalyticsScreen() {
                 <Path
                   d={linePath}
                   fill="none"
-                  stroke={colors.primaryAccent}
+                  stroke={isDark ? colors.primaryAccent : colors.primary}
                   strokeWidth={2.5}
                 />
 
                 {/* Data points & X-axis labels */}
                 {points.map((pt, index) => {
                   const isLast = index === points.length - 1;
+                  const lineStroke = isDark
+                    ? colors.primaryAccent
+                    : colors.primary;
                   return (
                     <React.Fragment key={`${pt.label}-${index}`}>
                       <Circle
@@ -396,16 +400,18 @@ export function AnalyticsScreen() {
                         r={isLast ? 4.5 : 3}
                         fill={
                           isLast
-                            ? components.balanceCard.valueColor
-                            : colors.primaryAccent
+                            ? isDark
+                              ? colors.surface
+                              : colors.background
+                            : lineStroke
                         }
-                        stroke={colors.primaryAccent}
-                        strokeWidth={isLast ? 2 : 0}
+                        stroke={lineStroke}
+                        strokeWidth={isLast ? 2.5 : 0}
                       />
                       <SvgText
                         x={pt.x}
                         y={CHART_HEIGHT - 6}
-                        fill={components.balanceCard.titleColor}
+                        fill={colors.textSecondary}
                         fontSize={11}
                         textAnchor="middle"
                       >
