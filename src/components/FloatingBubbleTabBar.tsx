@@ -14,12 +14,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { palette, spacing, useTheme } from '../theme';
 
-const BAR_HEIGHT = 64;
+const BAR_HEIGHT = 60;
 const CORNER_RADIUS = 22;
-const INNER_HORIZONTAL_PAD = 18;
-const BUBBLE_SIZE = 48;
-const NOTCH_HALF_WIDTH = 32;
-const NOTCH_DEPTH = 54;
+const INNER_HORIZONTAL_PAD = 24;
+const BUBBLE_SIZE = 46;
+const NOTCH_HALF_WIDTH = 31;
+const NOTCH_DEPTH = 48;
 
 const TAB_ICONS: Record<
   string,
@@ -99,6 +99,7 @@ export function FloatingBubbleTabBar({
 
   const animIndex = useRef(new Animated.Value(state.index)).current;
   const pathRef = useRef<Path>(null);
+  const shadowPathRef = useRef<Path>(null);
 
   const tabCount = state.routes.length;
   const tabsAreaWidth = Math.max(0, barWidth - INNER_HORIZONTAL_PAD * 2);
@@ -123,9 +124,9 @@ export function FloatingBubbleTabBar({
     }
     const listenerId = animIndex.addListener(({ value }) => {
       const cx = getCenterX(value);
-      pathRef.current?.setNativeProps({
-        d: buildNotchPath(barWidth, BAR_HEIGHT, cx),
-      });
+      const nextPath = buildNotchPath(barWidth, BAR_HEIGHT, cx);
+      pathRef.current?.setNativeProps({ d: nextPath });
+      shadowPathRef.current?.setNativeProps({ d: nextPath });
     });
 
     return () => {
@@ -176,36 +177,26 @@ export function FloatingBubbleTabBar({
         },
       ]}
     >
-      <View
-        onLayout={handleLayout}
-        style={[
-          styles.container,
-          Platform.select({
-            ios: {
-              shadowColor: '#000000',
-              shadowOffset: { width: 0, height: 8 },
-              shadowOpacity: isDark ? 0.4 : 0.12,
-              shadowRadius: 16,
-            },
-            android: {
-              elevation: 10,
-            },
-          }),
-        ]}
-      >
+      <View onLayout={handleLayout} style={styles.container}>
         {barWidth > 0 && (
           <>
             <Svg
               width={barWidth}
-              height={BAR_HEIGHT}
-              style={StyleSheet.absoluteFill}
+              height={BAR_HEIGHT + 10}
+              style={styles.svgCanvas}
             >
+              <Path
+                ref={shadowPathRef}
+                d={initialPath}
+                fill={isDark ? 'rgba(0, 0, 0, 0.35)' : 'rgba(15, 23, 42, 0.08)'}
+                transform="translate(0, 4)"
+              />
               <Path
                 ref={pathRef}
                 d={initialPath}
                 fill={barFill}
                 stroke={colors.border}
-                strokeWidth={1}
+                strokeWidth={1.2}
               />
             </Svg>
 
@@ -237,8 +228,8 @@ export function FloatingBubbleTabBar({
                 style={styles.bubbleGradient}
               >
                 <Ionicons
-                  name={activeIconMeta.filled}
-                  size={24}
+                  name={activeIconMeta.outline}
+                  size={22}
                   color={palette.white}
                 />
               </LinearGradient>
@@ -318,9 +309,14 @@ const styles = StyleSheet.create({
     width: '100%',
     justifyContent: 'center',
   },
-  bubbleContainer: {
+  svgCanvas: {
     position: 'absolute',
     top: 0,
+    left: 0,
+  },
+  bubbleContainer: {
+    position: 'absolute',
+    top: -2,
     left: 0,
     width: BUBBLE_SIZE,
     height: BUBBLE_SIZE,
