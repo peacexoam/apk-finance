@@ -345,3 +345,158 @@ export async function updateUserProfile(
     ]
   );
 }
+
+
+export async function updateCategoryBudget(
+  categoryId: number,
+  budgetLimit: number | null
+): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync('UPDATE categories SET budget_limit = ? WHERE id = ?', [
+    budgetLimit,
+    categoryId,
+  ]);
+}
+
+export async function deleteCategory(categoryId: number): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync('DELETE FROM categories WHERE id = ?', [categoryId]);
+}
+
+export type AnalyticsPeriod = 'daily' | 'weekly' | 'monthly' | 'yearly';
+
+export interface AnalyticsBucket {
+  label: string;
+  income: number;
+  expense: number;
+}
+
+export interface AnalyticsSummary {
+  totalIncome: number;
+  totalExpense: number;
+  buckets: AnalyticsBucket[];
+}
+
+const SHORT_DAYS_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const SHORT_MONTHS_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+export async function getAnalyticsSummary(
+  period: AnalyticsPeriod
+): Promise<AnalyticsSummary> {
+  const db = await getDatabase();
+  const now = new Date();
+  let startDate: string;
+  const bucketMap = new Map<string, AnalyticsBucket>();
+
+  if (period === 'daily') {
+    const d = new Date(now);
+    d.setDate(now.getDate() - 6);
+    startDate = d.toISOString().slice(0, 10);
+    for (let i = 0; i < 7; i++) {
+      const cur = new Date(d);
+      cur.setDate(d.getDate() + i);
+      const key = cur.toISOString().slice(0, 10);
+      bucketMap.set(key, {
+        label: SHORT_DAYS_ID[cur.getDay()],
+        income: 0,
+        expense: 0,
+      });
+    }
+  } else if (period === 'weekly') {
+    const d = new Date(now);
+    d.setDate(now.getDate() - 27);
+    startDate = d.toISOString().slice(0, 10);
+    for (let w = 1; w <= 4; w++) {
+      bucketMap.set(`W${w}`, { label: `Mg ${w}`, income: 0, expense: 0 });
+    }
+  } else if (period === 'monthly') {
+    const startYear = now.getFullYear();
+    const startMonth = now.getMonth() - 5;
+    const d = new Date(startYear, startMonth, 1);
+    startDate = d.toISOString().slice(0, 10);
+    for (let i = 0; i < 6; i++) {
+      const cur = new Date(startYear, startMonth + i, 1);
+      const key = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}`;
+      bucketMap.set(key, {
+        label: SHORT_MONTHS_ID[cur.getMonth()],
+        income: 0,
+        expense: 0,
+      });
+    }
+  } else {
+    const startYear = now.getFullYear() - 3;
+    startDate = `${startYear}-01-01`;
+    for (let y = startYear; y <= now.getFullYear(); y++) {
+      bucketMap.set(String(y), { label: String(y), income: 0, expense: 0 });
+    }
+  }
+
+  const rows = await db.getAllAsync<{
+    type: Transaction['type'];
+    amount: number;
+    date: string;
+  }>(
+    `SELECT type, amount, date
+     FROM transactions
+     WHERE type IN ('income', 'expense') AND date >= ?
+     ORDER BY date ASC`,
+    [startDate]
+  );
+
+  let totalIncome = 0;
+  let totalExpense = 0;
+
+  for (const row of rows) {
+    if (row.type === 'income') {
+      totalIncome += row.amount;
+    } else if (row.type === 'expense') {
+      totalExpense += row.amount;
+    }
+
+    let key: string;
+    if (period === 'daily') {
+      key = row.date.slice(0, 10);
+    } else if (period === 'weekly') {
+      const txTime = new Date(row.date).getTime();
+      const startTime = new Date(startDate).getTime();
+      const diffDays = Math.max(
+        0,
+        Math.floor((txTime - startTime) / (1000 * 60 * 60 * 24))
+      );
+      const weekIdx = Math.min(4, Math.floor(diffDays / 7) + 1);
+      key = `W${weekIdx}`;
+    } else if (period === 'monthly') {
+      key = row.date.slice(0, 7);
+    } else {
+      key = row.date.slice(0, 4);
+    }
+
+    const bucket = bucketMap.get(key);
+    if (bucket) {
+      if (row.type === 'income') {
+        bucket.income += row.amount;
+      } else {
+        bucket.expense += row.amount;
+      }
+    }
+  }
+
+  return {
+    totalIncome,
+    totalExpense,
+    buckets: Array.from(bucketMap.values()),
+  };
+}

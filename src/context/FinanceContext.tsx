@@ -15,6 +15,7 @@ import {
   createTransaction,
   CreateTransactionInput,
   deleteAccount,
+  deleteCategory,
   deleteTransaction,
   getAccounts,
   getBudgetSummaries,
@@ -23,6 +24,7 @@ import {
   getTotalBalance,
   getUserProfile,
   TransactionWithMeta,
+  updateCategoryBudget,
   updateUserProfile,
 } from '../db/repositories';
 import { useTheme } from '../theme';
@@ -44,6 +46,11 @@ interface FinanceContextValue {
   addTransaction: (input: CreateTransactionInput) => Promise<void>;
   removeTransaction: (transactionId: number) => Promise<void>;
   addCategory: (input: CreateCategoryInput) => Promise<void>;
+  editCategoryBudget: (
+    categoryId: number,
+    budgetLimit: number | null
+  ) => Promise<void>;
+  removeCategory: (categoryId: number) => Promise<void>;
   saveProfile: (input: Omit<UserProfile, 'id'>) => Promise<void>;
 }
 
@@ -156,6 +163,22 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [refreshAll]
   );
 
+  const editCategoryBudget = useCallback(
+    async (categoryId: number, budgetLimit: number | null) => {
+      await updateCategoryBudget(categoryId, budgetLimit);
+      await refreshAll(true);
+    },
+    [refreshAll]
+  );
+
+  const removeCategory = useCallback(
+    async (categoryId: number) => {
+      await deleteCategory(categoryId);
+      await refreshAll(true);
+    },
+    [refreshAll]
+  );
+
   const saveProfile = useCallback(
     async (input: Omit<UserProfile, 'id'>) => {
       await updateUserProfile(input);
@@ -182,6 +205,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       addTransaction,
       removeTransaction,
       addCategory,
+      editCategoryBudget,
+      removeCategory,
       saveProfile,
     }),
     [
@@ -200,6 +225,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       addTransaction,
       removeTransaction,
       addCategory,
+      editCategoryBudget,
+      removeCategory,
       saveProfile,
     ]
   );
