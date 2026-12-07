@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { CurrencyInput } from './CurrencyInput';
 import {
   iconSizes,
   radius,
@@ -20,6 +21,7 @@ import {
   useTheme,
 } from '../theme';
 import { Category } from '../types/finance';
+import { formatThousandsInput, parseCurrencyInput } from '../utils/formatters';
 
 const CATEGORY_ICONS: {
   icon: keyof typeof Ionicons.glyphMap;
@@ -67,7 +69,9 @@ export function BudgetModal({
       if (editingCategory) {
         setName(editingCategory.name);
         setLimitText(
-          editingCategory.budgetLimit ? String(editingCategory.budgetLimit) : ''
+          editingCategory.budgetLimit
+            ? formatThousandsInput(String(editingCategory.budgetLimit))
+            : ''
         );
         setSelectedIcon(
           (editingCategory.icon as keyof typeof Ionicons.glyphMap) ??
@@ -83,7 +87,7 @@ export function BudgetModal({
   }, [visible, editingCategory]);
 
   const handleSave = async () => {
-    const parsedLimit = Number(limitText.replace(/[^0-9]/g, ''));
+    const parsedLimit = parseCurrencyInput(limitText);
     if (Number.isNaN(parsedLimit) || parsedLimit <= 0) {
       setError('Batas budget harus lebih dari 0.');
       return;
@@ -239,22 +243,12 @@ export function BudgetModal({
             )}
 
             <Text style={[styles.label, { color: colors.textPrimary }]}>
-              Batas Budget Bulanan (Rp)
+              Batas Budget Bulanan
             </Text>
-            <TextInput
+            <CurrencyInput
               value={limitText}
               onChangeText={setLimitText}
-              keyboardType="numeric"
-              placeholder="1000000"
-              placeholderTextColor={colors.textSecondary}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  color: colors.textPrimary,
-                },
-              ]}
+              placeholder="1.000.000"
             />
 
             {error ? (

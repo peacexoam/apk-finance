@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { CurrencyInput } from './CurrencyInput';
 import {
   iconSizes,
   radius,
@@ -20,7 +21,7 @@ import {
   useTheme,
 } from '../theme';
 import { Account, AccountType } from '../types/finance';
-import { formatRupiah } from '../utils/formatters';
+import { formatRupiah, parseCurrencyInput } from '../utils/formatters';
 
 const ACCOUNT_TYPES: { value: AccountType; label: string }[] = [
   { value: 'cash', label: 'Tunai' },
@@ -67,7 +68,7 @@ export function CreateAccountModal({
       return;
     }
     const parsedBalance = balanceText.trim()
-      ? Number(balanceText.replace(/[^0-9]/g, ''))
+      ? parseCurrencyInput(balanceText)
       : 0;
     if (Number.isNaN(parsedBalance) || parsedBalance < 0) {
       setError('Saldo awal tidak valid.');
@@ -183,22 +184,12 @@ export function CreateAccountModal({
             </View>
 
             <Text style={[styles.label, { color: colors.textPrimary }]}>
-              Saldo Awal (Rp)
+              Saldo Awal
             </Text>
-            <TextInput
+            <CurrencyInput
               value={balanceText}
               onChangeText={setBalanceText}
-              keyboardType="numeric"
               placeholder="0"
-              placeholderTextColor={colors.textSecondary}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  color: colors.textPrimary,
-                },
-              ]}
             />
 
             {error ? (
@@ -280,7 +271,7 @@ export function TransferModal({
       setError('Akun tujuan harus berbeda dari akun asal.');
       return;
     }
-    const parsedAmount = Number(amountText.replace(/[^0-9]/g, ''));
+    const parsedAmount = parseCurrencyInput(amountText);
     if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
       setError('Nominal transfer harus lebih dari 0.');
       return;
@@ -420,22 +411,12 @@ export function TransferModal({
             </View>
 
             <Text style={[styles.label, { color: colors.textPrimary }]}>
-              Nominal (Rp)
+              Nominal
             </Text>
-            <TextInput
+            <CurrencyInput
               value={amountText}
               onChangeText={setAmountText}
-              keyboardType="numeric"
-              placeholder="100000"
-              placeholderTextColor={colors.textSecondary}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  color: colors.textPrimary,
-                },
-              ]}
+              placeholder="100.000"
             />
 
             <Text style={[styles.label, { color: colors.textPrimary }]}>

@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { CurrencyInput } from './CurrencyInput';
 import { CreateTransactionInput } from '../db/repositories';
 import {
   iconSizes,
@@ -21,6 +22,7 @@ import {
   useTheme,
 } from '../theme';
 import { Account, Category, TransactionType } from '../types/finance';
+import { parseCurrencyInput } from '../utils/formatters';
 
 interface TransactionModalProps {
   visible: boolean;
@@ -90,7 +92,7 @@ export function TransactionModal({
   }, [type, categories]);
 
   const handleSave = async () => {
-    const parsedAmount = Number(amountText.replace(/[^0-9]/g, ''));
+    const parsedAmount = parseCurrencyInput(amountText);
     if (Number.isNaN(parsedAmount) || parsedAmount <= 0) {
       setError('Nominal harus lebih dari 0.');
       return;
@@ -219,22 +221,12 @@ export function TransactionModal({
             </View>
 
             <Text style={[styles.label, { color: colors.textPrimary }]}>
-              Nominal (Rp)
+              Nominal
             </Text>
-            <TextInput
+            <CurrencyInput
               value={amountText}
               onChangeText={setAmountText}
-              keyboardType="numeric"
-              placeholder="50000"
-              placeholderTextColor={colors.textSecondary}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  color: colors.textPrimary,
-                },
-              ]}
+              placeholder="50.000"
             />
 
             <Text style={[styles.label, { color: colors.textPrimary }]}>
