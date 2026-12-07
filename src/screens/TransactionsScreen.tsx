@@ -56,6 +56,7 @@ export function TransactionsScreen() {
     categories,
     recentTransactions,
     totalBalance,
+    showBalance,
     loading,
     refreshing,
     error,
@@ -270,7 +271,7 @@ export function TransactionsScreen() {
               { color: components.balanceCard.valueColor },
             ]}
           >
-            {formatRupiah(totalBalance)}
+            {showBalance ? formatRupiah(totalBalance) : '***'}
           </Text>
         </View>
 
@@ -469,8 +470,7 @@ export function TransactionsScreen() {
                 </View>
 
                 <Text style={[styles.txAmount, { color: amountColor }]}>
-                  {prefix}
-                  {formatRupiah(tx.amount)}
+                  {showBalance ? `${prefix}${formatRupiah(tx.amount)}` : '***'}
                 </Text>
               </Pressable>
             );

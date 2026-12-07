@@ -48,6 +48,7 @@ export function BudgetsScreen() {
   const { colors, components } = useTheme();
   const {
     budgets,
+    showBalance,
     loading,
     refreshing,
     error,
@@ -237,7 +238,7 @@ export function BudgetsScreen() {
             { color: components.balanceCard.valueColor },
           ]}
         >
-          {formatRupiah(summary.totalLimit)}
+          {showBalance ? formatRupiah(summary.totalLimit) : '***'}
         </Text>
 
         <View
@@ -269,7 +270,7 @@ export function BudgetsScreen() {
             { color: components.balanceCard.titleColor },
           ]}
         >
-          Digunakan: {formatRupiah(summary.totalSpent)}
+          Digunakan: {showBalance ? formatRupiah(summary.totalSpent) : '***'}
         </Text>
       </View>
 
@@ -421,7 +422,9 @@ export function BudgetsScreen() {
                           { color: colors.textSecondary },
                         ]}
                       >
-                        {formatRupiah(spent)} / {formatRupiah(limit)}
+                        {showBalance
+                          ? `${formatRupiah(spent)} / ${formatRupiah(limit)}`
+                          : '*** / ***'}
                       </Text>
                     </View>
                   </View>

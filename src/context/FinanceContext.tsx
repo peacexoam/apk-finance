@@ -37,6 +37,8 @@ interface FinanceContextValue {
   budgets: BudgetSummary[];
   profile: UserProfile | null;
   totalBalance: number;
+  showBalance: boolean;
+  toggleShowBalance: () => void;
   loading: boolean;
   refreshing: boolean;
   error: string | null;
@@ -67,7 +69,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [budgets, setBudgets] = useState<BudgetSummary[]>([]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [totalBalance, setTotalBalance] = useState(0);
+  const [showBalance, setShowBalance] = useState(true);
   const [loading, setLoading] = useState(true);
+
+  const toggleShowBalance = useCallback(() => {
+    setShowBalance((prev) => !prev);
+  }, []);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -196,6 +203,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       budgets,
       profile,
       totalBalance,
+      showBalance,
+      toggleShowBalance,
       loading,
       refreshing,
       error,
@@ -216,6 +225,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       budgets,
       profile,
       totalBalance,
+      showBalance,
+      toggleShowBalance,
       loading,
       refreshing,
       error,

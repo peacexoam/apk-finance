@@ -57,6 +57,7 @@ export function AccountsScreen() {
     accounts,
     recentTransactions,
     totalBalance,
+    showBalance,
     loading,
     refreshing,
     error,
@@ -65,7 +66,6 @@ export function AccountsScreen() {
     addTransaction,
   } = useFinance();
 
-  const [showBalance, setShowBalance] = useState(true);
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
 
@@ -223,27 +223,6 @@ export function AccountsScreen() {
           >
             Total Saldo
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              showBalance ? 'Sembunyikan saldo' : 'Tampilkan saldo'
-            }
-            onPress={() => setShowBalance((prev) => !prev)}
-            hitSlop={touchTarget.hitSlop}
-            style={({ pressed }) => [
-              styles.hidePill,
-              { opacity: pressed ? 0.8 : 1 },
-            ]}
-          >
-            <Ionicons
-              name={showBalance ? 'eye-off-outline' : 'eye-outline'}
-              size={iconSizes.sm}
-              color={colors.textOnDark}
-            />
-            <Text style={[styles.hidePillText, { color: colors.textOnDark }]}>
-              {showBalance ? 'Hide' : 'See'}
-            </Text>
-          </Pressable>
         </View>
 
         <Text
@@ -496,8 +475,7 @@ export function AccountsScreen() {
                   </View>
 
                   <Text style={[styles.rowAmount, { color: amountColor }]}>
-                    {prefix}
-                    {showBalance ? formatRupiah(tx.amount) : '***'}
+                    {showBalance ? `${prefix}${formatRupiah(tx.amount)}` : '***'}
                   </Text>
                 </View>
               );

@@ -113,7 +113,8 @@ export function AnalyticsScreen() {
   const navigation = useNavigation<AnalyticsNavProp>();
   const insets = useSafeAreaInsets();
   const { colors, components } = useTheme();
-  const { recentTransactions, totalBalance, refreshAll } = useFinance();
+  const { recentTransactions, totalBalance, showBalance, refreshAll } =
+    useFinance();
 
   const [period, setPeriod] = useState<AnalyticsPeriod>('daily');
   const [summary, setSummary] = useState<AnalyticsSummary>({
@@ -301,7 +302,8 @@ export function AnalyticsScreen() {
                 { color: components.balanceCard.titleColor },
               ]}
             >
-              Saldo saat ini: {formatRupiah(summary.currentBalance)}
+              Saldo saat ini:{' '}
+              {showBalance ? formatRupiah(summary.currentBalance) : '***'}
             </Text>
           </View>
         </View>
@@ -369,7 +371,7 @@ export function AnalyticsScreen() {
                       fontSize={10}
                       textAnchor="end"
                     >
-                      {formatCompactRp(tick.val)}
+                      {showBalance ? formatCompactRp(tick.val) : '***'}
                     </SvgText>
                   </React.Fragment>
                 ))}
@@ -439,7 +441,7 @@ export function AnalyticsScreen() {
             </Text>
           </View>
           <Text style={[styles.metricValue, { color: colors.income }]}>
-            {formatRupiah(summary.totalIncome)}
+            {showBalance ? formatRupiah(summary.totalIncome) : '***'}
           </Text>
         </View>
 
@@ -462,7 +464,7 @@ export function AnalyticsScreen() {
             </Text>
           </View>
           <Text style={[styles.metricValue, { color: colors.expense }]}>
-            {formatRupiah(summary.totalExpense)}
+            {showBalance ? formatRupiah(summary.totalExpense) : '***'}
           </Text>
         </View>
       </View>
@@ -485,8 +487,9 @@ export function AnalyticsScreen() {
             },
           ]}
         >
-          {netCashFlow >= 0 ? '+' : ''}
-          {formatRupiah(netCashFlow)}
+          {showBalance
+            ? `${netCashFlow >= 0 ? '+' : ''}${formatRupiah(netCashFlow)}`
+            : '***'}
         </Text>
       </View>
     </ScrollView>

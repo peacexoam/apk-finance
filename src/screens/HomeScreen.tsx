@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -49,6 +49,8 @@ export function HomeScreen() {
   const {
     profile,
     totalBalance,
+    showBalance,
+    toggleShowBalance,
     recentTransactions,
     budgets,
     loading,
@@ -57,7 +59,6 @@ export function HomeScreen() {
     refreshAll,
   } = useFinance();
 
-  const [showBalance, setShowBalance] = useState(true);
   const username = profile?.username ?? 'Pengguna';
   const transactions = recentTransactions.slice(0, 4);
 
@@ -232,7 +233,7 @@ export function HomeScreen() {
             accessibilityLabel={
               showBalance ? 'Sembunyikan saldo' : 'Tampilkan saldo'
             }
-            onPress={() => setShowBalance((prev) => !prev)}
+            onPress={toggleShowBalance}
             hitSlop={touchTarget.hitSlop}
             style={({ pressed }) => [
               styles.accountBadge,
@@ -356,8 +357,7 @@ export function HomeScreen() {
                   </View>
 
                   <Text style={[styles.txAmount, { color: amountColor }]}>
-                    {prefix}
-                    {formatRupiah(tx.amount)}
+                    {showBalance ? `${prefix}${formatRupiah(tx.amount)}` : '***'}
                   </Text>
                 </View>
               );
@@ -479,7 +479,9 @@ export function HomeScreen() {
                       { color: colors.textSecondary },
                     ]}
                   >
-                    {formatRupiah(spent)} / {formatRupiah(limit)}
+                    {showBalance
+                      ? `${formatRupiah(spent)} / ${formatRupiah(limit)}`
+                      : '*** / ***'}
                   </Text>
                 </View>
               );
