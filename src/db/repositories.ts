@@ -369,11 +369,13 @@ export interface AnalyticsBucket {
   label: string;
   income: number;
   expense: number;
+  balance: number;
 }
 
 export interface AnalyticsSummary {
   totalIncome: number;
   totalExpense: number;
+  currentBalance: number;
   buckets: AnalyticsBucket[];
 }
 
@@ -398,8 +400,18 @@ export async function getAnalyticsSummary(
 ): Promise<AnalyticsSummary> {
   const db = await getDatabase();
   const now = new Date();
+  const currentBalance = await getTotalBalance();
+
+  interface BucketDef {
+    key: string;
+    label: string;
+    endDate: string;
+    income: number;
+    expense: number;
+  }
+
+  const defs: BucketDef[] = [];
   let startDate: string;
-  const bucketMap = new Map<string, AnalyticsBucket>();
 
   if (period === 'daily') {
     const d = new Date(now);
@@ -409,8 +421,10 @@ export async function getAnalyticsSummary(
       const cur = new Date(d);
       cur.setDate(d.getDate() + i);
       const key = cur.toISOString().slice(0, 10);
-      bucketMap.set(key, {
+      defs.push({
+        key,
         label: SHORT_DAYS_ID[cur.getDay()],
+        endDate: key,
         income: 0,
         expense: 0,
       });
@@ -420,7 +434,15 @@ export async function getAnalyticsSummary(
     d.setDate(now.getDate() - 27);
     startDate = d.toISOString().slice(0, 10);
     for (let w = 1; w <= 4; w++) {
-      bucketMap.set(`W${w}`, { label: `Mg ${w}`, income: 0, expense: 0 });
+      const endCur = new Date(d);
+      endCur.setDate(d.getDate() + w * 7 - 1);
+      defs.push({
+        key: `W${w}`,
+        label: `Mg ${w}`,
+        endDate: endCur.toISOString().slice(0, 10),
+        income: 0,
+        expense: 0,
+      });
     }
   } else if (period === 'monthly') {
     const startYear = now.getFullYear();
@@ -429,9 +451,12 @@ export async function getAnalyticsSummary(
     startDate = d.toISOString().slice(0, 10);
     for (let i = 0; i < 6; i++) {
       const cur = new Date(startYear, startMonth + i, 1);
+      const endCur = new Date(startYear, startMonth + i + 1, 0);
       const key = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}`;
-      bucketMap.set(key, {
+      defs.push({
+        key,
         label: SHORT_MONTHS_ID[cur.getMonth()],
+        endDate: endCur.toISOString().slice(0, 10),
         income: 0,
         expense: 0,
       });
@@ -440,63 +465,91 @@ export async function getAnalyticsSummary(
     const startYear = now.getFullYear() - 3;
     startDate = `${startYear}-01-01`;
     for (let y = startYear; y <= now.getFullYear(); y++) {
-      bucketMap.set(String(y), { label: String(y), income: 0, expense: 0 });
+      defs.push({
+        key: String(y),
+        label: String(y),
+        endDate: `${y}-12-31`,
+        income: 0,
+        expense: 0,
+      });
     }
   }
 
-  const rows = await db.getAllAsync<{
+  const allTx = await db.getAllAsync<{
     type: Transaction['type'];
     amount: number;
     date: string;
   }>(
     `SELECT type, amount, date
      FROM transactions
-     WHERE type IN ('income', 'expense') AND date >= ?
-     ORDER BY date ASC`,
-    [startDate]
+     WHERE type IN ('income', 'expense')
+     ORDER BY date ASC`
   );
 
   let totalIncome = 0;
   let totalExpense = 0;
+  const bucketMap = new Map(defs.map((b) => [b.key, b]));
 
-  for (const row of rows) {
-    if (row.type === 'income') {
-      totalIncome += row.amount;
-    } else if (row.type === 'expense') {
-      totalExpense += row.amount;
-    }
-
-    let key: string;
-    if (period === 'daily') {
-      key = row.date.slice(0, 10);
-    } else if (period === 'weekly') {
-      const txTime = new Date(row.date).getTime();
-      const startTime = new Date(startDate).getTime();
-      const diffDays = Math.max(
-        0,
-        Math.floor((txTime - startTime) / (1000 * 60 * 60 * 24))
-      );
-      const weekIdx = Math.min(4, Math.floor(diffDays / 7) + 1);
-      key = `W${weekIdx}`;
-    } else if (period === 'monthly') {
-      key = row.date.slice(0, 7);
-    } else {
-      key = row.date.slice(0, 4);
-    }
-
-    const bucket = bucketMap.get(key);
-    if (bucket) {
+  for (const row of allTx) {
+    if (row.date >= startDate) {
       if (row.type === 'income') {
-        bucket.income += row.amount;
+        totalIncome += row.amount;
+      } else if (row.type === 'expense') {
+        totalExpense += row.amount;
+      }
+
+      let key: string;
+      if (period === 'daily') {
+        key = row.date.slice(0, 10);
+      } else if (period === 'weekly') {
+        const txTime = new Date(row.date).getTime();
+        const startTime = new Date(startDate).getTime();
+        const diffDays = Math.max(
+          0,
+          Math.floor((txTime - startTime) / (1000 * 60 * 60 * 24))
+        );
+        const weekIdx = Math.min(4, Math.floor(diffDays / 7) + 1);
+        key = `W${weekIdx}`;
+      } else if (period === 'monthly') {
+        key = row.date.slice(0, 7);
       } else {
-        bucket.expense += row.amount;
+        key = row.date.slice(0, 4);
+      }
+
+      const bucket = bucketMap.get(key);
+      if (bucket) {
+        if (row.type === 'income') {
+          bucket.income += row.amount;
+        } else {
+          bucket.expense += row.amount;
+        }
       }
     }
   }
 
+  const buckets: AnalyticsBucket[] = defs.map((b) => {
+    let balanceAtEnd = currentBalance;
+    for (const row of allTx) {
+      if (row.date > b.endDate) {
+        if (row.type === 'income') {
+          balanceAtEnd -= row.amount;
+        } else if (row.type === 'expense') {
+          balanceAtEnd += row.amount;
+        }
+      }
+    }
+    return {
+      label: b.label,
+      income: b.income,
+      expense: b.expense,
+      balance: balanceAtEnd,
+    };
+  });
+
   return {
     totalIncome,
     totalExpense,
-    buckets: Array.from(bucketMap.values()),
+    currentBalance,
+    buckets,
   };
 }
