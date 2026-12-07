@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { FinanceProvider } from './src/context/FinanceContext';
 import { initDatabase } from './src/db/database';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { lightColors, spacing, ThemeProvider, useTheme } from './src/theme';
@@ -47,7 +48,9 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <AppShell />
+        <FinanceProvider>
+          <AppShell />
+        </FinanceProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

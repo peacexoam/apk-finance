@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,19 +13,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import {
   CompositeNavigationProp,
-  useFocusEffect,
   useNavigation,
 } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  BudgetSummary,
-  getBudgetSummaries,
-  getRecentTransactions,
-  getTotalBalance,
-  getUserProfile,
-  TransactionWithMeta,
-} from '../db/repositories';
+import { useFinance } from '../context/FinanceContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/RootNavigator';
 import {
   iconSizes,
@@ -54,50 +46,20 @@ export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { colors, components } = useTheme();
 
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [username, setUsername] = useState('Pengguna');
-  const [totalBalance, setTotalBalance] = useState(0);
+  const {
+    profile,
+    totalBalance,
+    recentTransactions,
+    budgets,
+    loading,
+    refreshing,
+    error,
+    refreshAll,
+  } = useFinance();
+
   const [showBalance, setShowBalance] = useState(true);
-  const [transactions, setTransactions] = useState<TransactionWithMeta[]>([]);
-  const [budgets, setBudgets] = useState<BudgetSummary[]>([]);
-
-  const loadHomeData = useCallback(async (isRefresh = false) => {
-    try {
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-      setError(null);
-
-      const [profile, balance, recentTx, budgetList] = await Promise.all([
-        getUserProfile(),
-        getTotalBalance(),
-        getRecentTransactions(4),
-        getBudgetSummaries(),
-      ]);
-
-      if (profile?.username) {
-        setUsername(profile.username);
-      }
-      setTotalBalance(balance);
-      setTransactions(recentTx);
-      setBudgets(budgetList);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat data Home');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      loadHomeData(false);
-    }, [loadHomeData])
-  );
+  const username = profile?.username ?? 'Pengguna';
+  const transactions = recentTransactions.slice(0, 4);
 
   const bottomClearance =
     Math.max(insets.bottom, 8) +
@@ -149,7 +111,7 @@ export function HomeScreen() {
         </Text>
         <Pressable
           accessibilityRole="button"
-          onPress={() => loadHomeData(false)}
+          onPress={() => refreshAll(false)}
           style={({ pressed }) => [
             styles.retryButton,
             {
@@ -182,7 +144,7 @@ export function HomeScreen() {
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
-          onRefresh={() => loadHomeData(true)}
+          onRefresh={() => refreshAll(true)}
           tintColor={colors.primary}
         />
       }
