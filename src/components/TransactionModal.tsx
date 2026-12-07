@@ -1,20 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { BottomSheetModal } from './BottomSheetModal';
 import { CurrencyInput } from './CurrencyInput';
 import { CreateTransactionInput } from '../db/repositories';
 import {
-  iconSizes,
   radius,
   spacing,
   touchTarget,
@@ -143,45 +138,13 @@ export function TransactionModal({
   };
 
   return (
-    <Modal
+    <BottomSheetModal
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      title="Tambah Transaksi"
+      subtitle="Catat pemasukan, pengeluaran, atau transfer"
+      icon="swap-horizontal-outline"
+      onClose={onClose}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.backdrop}
-      >
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.background,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          <View style={styles.sheetHeader}>
-            <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>
-              Tambah Transaksi
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tutup"
-              hitSlop={touchTarget.hitSlop}
-              onPress={onClose}
-              style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
-            >
-              <Ionicons
-                name="close"
-                size={iconSizes.lg}
-                color={colors.textSecondary}
-              />
-            </Pressable>
-          </View>
-
-          <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={[styles.label, { color: colors.textPrimary }]}>
               Jenis Transaksi
             </Text>
@@ -436,35 +399,11 @@ export function TransactionModal({
                 {submitting ? 'Menyimpan...' : 'Simpan Transaksi'}
               </Text>
             </Pressable>
-          </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    borderTopWidth: 1,
-    padding: spacing.lg,
-    maxHeight: '90%',
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  sheetTitle: {
-    ...typography.sectionTitle,
-  },
   label: {
     ...typography.bodyMedium,
     marginBottom: spacing.xs,

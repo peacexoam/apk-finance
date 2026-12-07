@@ -1,16 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { BottomSheetModal } from './BottomSheetModal';
 import { CurrencyInput } from './CurrencyInput';
 import {
   iconSizes,
@@ -136,45 +133,17 @@ export function BudgetModal({
   };
 
   return (
-    <Modal
+    <BottomSheetModal
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      title={
+        editingCategory
+          ? `Edit Budget: ${editingCategory.name}`
+          : 'Tambah Kategori Budget'
+      }
+      subtitle="Atur batas pengeluaran bulanan per kategori"
+      icon="pie-chart-outline"
+      onClose={onClose}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.backdrop}
-      >
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.background,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          <View style={styles.sheetHeader}>
-            <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>
-              {editingCategory ? `Edit Budget: ${editingCategory.name}` : 'Tambah Kategori Budget'}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tutup"
-              hitSlop={touchTarget.hitSlop}
-              onPress={onClose}
-              style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
-            >
-              <Ionicons
-                name="close"
-                size={iconSizes.lg}
-                color={colors.textSecondary}
-              />
-            </Pressable>
-          </View>
-
-          <ScrollView keyboardShouldPersistTaps="handled">
             {!editingCategory && (
               <>
                 <Text style={[styles.label, { color: colors.textPrimary }]}>
@@ -297,35 +266,11 @@ export function BudgetModal({
                 </Text>
               </Pressable>
             )}
-          </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    borderTopWidth: 1,
-    padding: spacing.lg,
-    maxHeight: '85%',
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-  },
-  sheetTitle: {
-    ...typography.sectionTitle,
-  },
   label: {
     ...typography.bodyMedium,
     marginBottom: spacing.xs,

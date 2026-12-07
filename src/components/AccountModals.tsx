@@ -1,19 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { BottomSheetModal } from './BottomSheetModal';
 import { CurrencyInput } from './CurrencyInput';
 import {
-  iconSizes,
   radius,
   spacing,
   touchTarget,
@@ -88,45 +83,13 @@ export function CreateAccountModal({
   };
 
   return (
-    <Modal
+    <BottomSheetModal
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      title="Tambah Akun Baru"
+      subtitle="Pisahkan saldo tunai, bank, atau e-wallet"
+      icon="wallet-outline"
+      onClose={onClose}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.backdrop}
-      >
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.background,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          <View style={styles.sheetHeader}>
-            <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>
-              Tambah Akun Baru
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tutup"
-              hitSlop={touchTarget.hitSlop}
-              onPress={onClose}
-              style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
-            >
-              <Ionicons
-                name="close"
-                size={iconSizes.lg}
-                color={colors.textSecondary}
-              />
-            </Pressable>
-          </View>
-
-          <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={[styles.label, { color: colors.textPrimary }]}>
               Nama Akun
             </Text>
@@ -219,10 +182,7 @@ export function CreateAccountModal({
                 {submitting ? 'Menyimpan...' : 'Simpan Akun'}
               </Text>
             </Pressable>
-          </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheetModal>
   );
 }
 
@@ -295,45 +255,13 @@ export function TransferModal({
   };
 
   return (
-    <Modal
+    <BottomSheetModal
       visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
+      title="Transfer Antar Akun"
+      subtitle="Pindahkan saldo tanpa mengubah total aset"
+      icon="swap-horizontal-outline"
+      onClose={onClose}
     >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.backdrop}
-      >
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.background,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          <View style={styles.sheetHeader}>
-            <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>
-              Transfer Antar Akun
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tutup"
-              hitSlop={touchTarget.hitSlop}
-              onPress={onClose}
-              style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
-            >
-              <Ionicons
-                name="close"
-                size={iconSizes.lg}
-                color={colors.textSecondary}
-              />
-            </Pressable>
-          </View>
-
-          <ScrollView keyboardShouldPersistTaps="handled">
             <Text style={[styles.label, { color: colors.textPrimary }]}>
               Dari Akun
             </Text>
@@ -464,35 +392,11 @@ export function TransferModal({
                 {submitting ? 'Memproses...' : 'Kirim Transfer'}
               </Text>
             </Pressable>
-          </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    borderTopWidth: 1,
-    padding: spacing.lg,
-    maxHeight: '85%',
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  sheetTitle: {
-    ...typography.sectionTitle,
-  },
   label: {
     ...typography.bodyMedium,
     marginBottom: spacing.xs,
