@@ -10,11 +10,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import * as DocumentPicker from 'expo-document-picker';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppDialog } from '../components/AppDialog';
 import { useFinance } from '../context/FinanceContext';
 import {
+  iconSizes,
   radius,
   spacing,
   touchTarget,
@@ -26,7 +31,8 @@ export function EditProfileScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { colors, components, isDark, setDarkMode } = useTheme();
-  const { profile, saveProfile } = useFinance();
+  const { profile, saveProfile, getExportCsv, getBackupJson, restoreFromJson } =
+    useFinance();
 
   const [username, setUsername] = useState(profile?.username ?? 'Iqbal');
   const [phone, setPhone] = useState(profile?.phone ?? '');
@@ -40,6 +46,14 @@ export function EditProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedDialog, setSavedDialog] = useState(false);
+  const [dataDialog, setDataDialog] = useState<{
+    tone: 'info' | 'success' | 'warning' | 'danger';
+    title: string;
+    message: string;
+  } | null>(null);
+  const [pendingRestoreJson, setPendingRestoreJson] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     if (profile) {
@@ -66,6 +80,87 @@ export function EditProfileScreen() {
       });
     } catch {
       // Tetap pertahankan state UI; error akan tampil jika user menekan Update Profile
+    }
+  };
+
+  const handleShareGeneratedFile = async (
+    filename: string,
+    content: string,
+    mimeType: string
+  ) => {
+    const file = new File(Paths.cache, filename);
+    file.write(content);
+    const canShare = await Sharing.isAvailableAsync();
+    if (!canShare) {
+      setDataDialog({
+        tone: 'info',
+        title: 'File Tersimpan',
+        message: `File berhasil dibuat di cache perangkat (${filename}), namun fitur Share tidak tersedia di perangkat ini.`,
+      });
+      return;
+    }
+    await Sharing.shareAsync(file.uri, { mimeType });
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      const csv = await getExportCsv();
+      const dateStr = new Date().toISOString().slice(0, 10);
+      await handleShareGeneratedFile(
+        `dompetku-transaksi-${dateStr}.csv`,
+        csv,
+        'text/csv'
+      );
+    } catch (err) {
+      setDataDialog({
+        tone: 'danger',
+        title: 'Export Gagal',
+        message:
+          err instanceof Error ? err.message : 'Gagal mengekspor data CSV.',
+      });
+    }
+  };
+
+  const handleBackupJson = async () => {
+    try {
+      const json = await getBackupJson();
+      const dateStr = new Date().toISOString().slice(0, 10);
+      await handleShareGeneratedFile(
+        `dompetku-backup-${dateStr}.json`,
+        json,
+        'application/json'
+      );
+    } catch (err) {
+      setDataDialog({
+        tone: 'danger',
+        title: 'Backup Gagal',
+        message:
+          err instanceof Error ? err.message : 'Gagal membuat file backup JSON.',
+      });
+    }
+  };
+
+  const handlePickRestoreFile = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'application/json',
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled || result.assets.length === 0) {
+        return;
+      }
+      const pickedFile = new File(result.assets[0].uri);
+      const rawContent = await pickedFile.text();
+      setPendingRestoreJson(rawContent);
+    } catch (err) {
+      setDataDialog({
+        tone: 'danger',
+        title: 'Gagal Membaca File',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Tidak dapat membaca file backup JSON.',
+      });
     }
   };
 
@@ -254,6 +349,84 @@ export function EditProfileScreen() {
             {saving ? 'Menyimpan...' : 'Update Profile'}
           </Text>
         </Pressable>
+
+        {/* Backup & Export Data */}
+        <Text
+          style={[
+            styles.sectionTitle,
+            { color: colors.textPrimary, marginTop: spacing.xl },
+          ]}
+        >
+          Backup & Export Data
+        </Text>
+
+        <View style={styles.dataActionsStack}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleExportCsv}
+            style={({ pressed }) => [
+              styles.dataBtn,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Ionicons
+              name="document-text-outline"
+              size={iconSizes.md}
+              color={colors.primary}
+            />
+            <Text style={[styles.dataBtnText, { color: colors.textPrimary }]}>
+              Export Transaksi ke CSV (Excel)
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleBackupJson}
+            style={({ pressed }) => [
+              styles.dataBtn,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Ionicons
+              name="cloud-download-outline"
+              size={iconSizes.md}
+              color={colors.primary}
+            />
+            <Text style={[styles.dataBtnText, { color: colors.textPrimary }]}>
+              Backup Seluruh Data (JSON)
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={handlePickRestoreFile}
+            style={({ pressed }) => [
+              styles.dataBtn,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Ionicons
+              name="refresh-outline"
+              size={iconSizes.md}
+              color={colors.warning}
+            />
+            <Text style={[styles.dataBtnText, { color: colors.textPrimary }]}>
+              Restore dari File Backup (JSON)
+            </Text>
+          </Pressable>
+        </View>
       </ScrollView>
 
       <AppDialog
@@ -274,6 +447,59 @@ export function EditProfileScreen() {
             },
           },
         ]}
+      />
+
+      <AppDialog
+        visible={pendingRestoreJson !== null}
+        tone="warning"
+        title="Restore Data Backup?"
+        message="Data akun, kategori, dan transaksi saat ini akan diganti dengan isi file backup JSON."
+        onClose={() => setPendingRestoreJson(null)}
+        actions={[
+          {
+            label: 'Batal',
+            variant: 'secondary',
+            onPress: () => setPendingRestoreJson(null),
+          },
+          {
+            label: 'Ya, Restore',
+            variant: 'primary',
+            onPress: () => {
+              const raw = pendingRestoreJson;
+              setPendingRestoreJson(null);
+              if (!raw) {
+                return;
+              }
+              restoreFromJson(raw)
+                .then(() =>
+                  setDataDialog({
+                    tone: 'success',
+                    title: 'Restore Berhasil',
+                    message: 'Seluruh data keuangan berhasil dipulihkan.',
+                  })
+                )
+                .catch((err) =>
+                  setDataDialog({
+                    tone: 'danger',
+                    title: 'Restore Gagal',
+                    message:
+                      err instanceof Error
+                        ? err.message
+                        : 'Format backup tidak valid.',
+                  })
+                );
+            },
+          },
+        ]}
+      />
+
+      <AppDialog
+        visible={dataDialog !== null}
+        tone={dataDialog?.tone ?? 'info'}
+        title={dataDialog?.title ?? ''}
+        message={dataDialog?.message ?? ''}
+        onClose={() => setDataDialog(null)}
+        actions={[{ label: 'Mengerti', onPress: () => setDataDialog(null) }]}
       />
     </KeyboardAvoidingView>
   );
@@ -351,6 +577,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   saveBtnText: {
+    ...typography.bodyMedium,
+  },
+  dataActionsStack: {
+    marginTop: spacing.sm,
+    gap: spacing.sm,
+  },
+  dataBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    minHeight: touchTarget.minSize,
+  },
+  dataBtnText: {
     ...typography.bodyMedium,
   },
 });
