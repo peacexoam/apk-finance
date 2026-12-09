@@ -553,3 +553,303 @@ export async function getAnalyticsSummary(
     buckets,
   };
 }
+
+
+async function applyBalanceDelta(
+  db: Awaited<ReturnType<typeof getDatabase>>,
+  tx: {
+    type: Transaction['type'];
+    amount: number;
+    accountId: number;
+    toAccountId?: number | null;
+  },
+  direction: 1 | -1
+): Promise<void> {
+  const delta = tx.amount * direction;
+
+  if (tx.type === 'transfer') {
+    if (!tx.toAccountId || tx.toAccountId === tx.accountId) {
+      throw new Error('Akun tujuan transfer harus berbeda dari akun asal.');
+    }
+    await db.runAsync(
+      'UPDATE accounts SET balance = balance - ? WHERE id = ?',
+      [delta, tx.accountId]
+    );
+    await db.runAsync(
+      'UPDATE accounts SET balance = balance + ? WHERE id = ?',
+      [delta, tx.toAccountId]
+    );
+  } else if (tx.type === 'income') {
+    await db.runAsync(
+      'UPDATE accounts SET balance = balance + ? WHERE id = ?',
+      [delta, tx.accountId]
+    );
+  } else {
+    await db.runAsync(
+      'UPDATE accounts SET balance = balance - ? WHERE id = ?',
+      [delta, tx.accountId]
+    );
+  }
+}
+
+export async function updateTransaction(
+  transactionId: number,
+  input: CreateTransactionInput
+): Promise<void> {
+  const db = await getDatabase();
+
+  await db.withTransactionAsync(async () => {
+    const oldTx = await db.getFirstAsync<{
+      type: Transaction['type'];
+      amount: number;
+      account_id: number;
+      to_account_id: number | null;
+    }>(
+      'SELECT type, amount, account_id, to_account_id FROM transactions WHERE id = ?',
+      [transactionId]
+    );
+
+    if (!oldTx) {
+      throw new Error('Transaksi tidak ditemukan.');
+    }
+
+    // Kembalikan efek saldo transaksi lama
+    await applyBalanceDelta(
+      db,
+      {
+        type: oldTx.type,
+        amount: oldTx.amount,
+        accountId: oldTx.account_id,
+        toAccountId: oldTx.to_account_id,
+      },
+      -1
+    );
+
+    // Terapkan efek saldo transaksi baru
+    await applyBalanceDelta(db, input, 1);
+
+    await db.runAsync(
+      `UPDATE transactions
+       SET type = ?, amount = ?, title = ?, note = ?, category_id = ?,
+           account_id = ?, to_account_id = ?, date = ?
+       WHERE id = ?`,
+      [
+        input.type,
+        input.amount,
+        input.title.trim(),
+        input.note?.trim() ?? null,
+        input.categoryId ?? null,
+        input.accountId,
+        input.toAccountId ?? null,
+        input.date,
+        transactionId,
+      ]
+    );
+  });
+}
+
+export async function updateAccount(
+  accountId: number,
+  input: CreateAccountInput
+): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync(
+    'UPDATE accounts SET name = ?, type = ?, balance = ? WHERE id = ?',
+    [input.name.trim(), input.type, input.balance, accountId]
+  );
+}
+
+function escapeCsvCell(value: string): string {
+  if (/[",\n\r]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+  return value;
+}
+
+export async function exportTransactionsCsv(): Promise<string> {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<{
+    date: string;
+    type: Transaction['type'];
+    title: string;
+    category_name: string | null;
+    account_name: string;
+    to_account_name: string | null;
+    amount: number;
+    note: string | null;
+  }>(
+    `SELECT
+       t.date, t.type, t.title,
+       c.name AS category_name,
+       a.name AS account_name,
+       ta.name AS to_account_name,
+       t.amount, t.note
+     FROM transactions t
+     LEFT JOIN categories c ON t.category_id = c.id
+     INNER JOIN accounts a ON t.account_id = a.id
+     LEFT JOIN accounts ta ON t.to_account_id = ta.id
+     ORDER BY t.date DESC, t.id DESC`
+  );
+
+  const header = 'Tanggal,Jenis,Judul,Kategori,Akun,Akun Tujuan,Nominal,Catatan';
+  const lines = rows.map((r) => {
+    const jenis =
+      r.type === 'income'
+        ? 'Pemasukan'
+        : r.type === 'transfer'
+          ? 'Transfer'
+          : 'Pengeluaran';
+    return [
+      escapeCsvCell(r.date),
+      escapeCsvCell(jenis),
+      escapeCsvCell(r.title),
+      escapeCsvCell(r.category_name ?? '-'),
+      escapeCsvCell(r.account_name),
+      escapeCsvCell(r.to_account_name ?? '-'),
+      String(r.amount),
+      escapeCsvCell(r.note ?? ''),
+    ].join(',');
+  });
+
+  // UTF-8 BOM agar Excel langsung membaca karakter dengan benar
+  return `\uFEFF${[header, ...lines].join('\n')}`;
+}
+
+export interface BackupPayload {
+  version: number;
+  exportedAt: string;
+  accounts: Account[];
+  categories: Category[];
+  transactions: Transaction[];
+  profile: UserProfile | null;
+}
+
+export async function exportBackupJson(): Promise<string> {
+  const db = await getDatabase();
+  const [accounts, categories, profile] = await Promise.all([
+    getAccounts(),
+    getCategories(),
+    getUserProfile(),
+  ]);
+
+  const txRows = await db.getAllAsync<{
+    id: number;
+    type: Transaction['type'];
+    amount: number;
+    title: string;
+    note: string | null;
+    category_id: number | null;
+    account_id: number;
+    to_account_id: number | null;
+    date: string;
+    created_at: string;
+  }>(
+    'SELECT id, type, amount, title, note, category_id, account_id, to_account_id, date, created_at FROM transactions ORDER BY id ASC'
+  );
+
+  const transactions: Transaction[] = txRows.map((row) => ({
+    id: row.id,
+    type: row.type,
+    amount: row.amount,
+    title: row.title,
+    note: row.note,
+    categoryId: row.category_id,
+    accountId: row.account_id,
+    toAccountId: row.to_account_id,
+    date: row.date,
+    createdAt: row.created_at,
+  }));
+
+  const payload: BackupPayload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    accounts,
+    categories,
+    transactions,
+    profile,
+  };
+
+  return JSON.stringify(payload, null, 2);
+}
+
+export async function restoreBackupJson(rawJson: string): Promise<void> {
+  let parsed: BackupPayload;
+  try {
+    parsed = JSON.parse(rawJson) as BackupPayload;
+  } catch {
+    throw new Error('File backup bukan format JSON yang valid.');
+  }
+
+  if (
+    !parsed ||
+    !Array.isArray(parsed.accounts) ||
+    !Array.isArray(parsed.categories) ||
+    !Array.isArray(parsed.transactions)
+  ) {
+    throw new Error('Struktur file backup tidak sesuai.');
+  }
+
+  const db = await getDatabase();
+
+  await db.withTransactionAsync(async () => {
+    await db.execAsync(`
+      DELETE FROM transactions;
+      DELETE FROM categories;
+      DELETE FROM accounts;
+    `);
+
+    for (const acc of parsed.accounts) {
+      await db.runAsync(
+        'INSERT INTO accounts (id, name, type, balance, created_at) VALUES (?, ?, ?, ?, ?)',
+        [acc.id, acc.name, acc.type, acc.balance, acc.createdAt]
+      );
+    }
+
+    for (const cat of parsed.categories) {
+      await db.runAsync(
+        'INSERT INTO categories (id, name, type, icon, color, budget_limit) VALUES (?, ?, ?, ?, ?, ?)',
+        [cat.id, cat.name, cat.type, cat.icon, cat.color, cat.budgetLimit]
+      );
+    }
+
+    for (const tx of parsed.transactions) {
+      await db.runAsync(
+        `INSERT INTO transactions
+           (id, type, amount, title, note, category_id, account_id, to_account_id, date, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          tx.id,
+          tx.type,
+          tx.amount,
+          tx.title,
+          tx.note,
+          tx.categoryId,
+          tx.accountId,
+          tx.toAccountId,
+          tx.date,
+          tx.createdAt,
+        ]
+      );
+    }
+
+    if (parsed.profile) {
+      await db.runAsync(
+        `INSERT INTO profile (id, username, phone, email, push_notifications, dark_theme)
+         VALUES (1, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           username = excluded.username,
+           phone = excluded.phone,
+           email = excluded.email,
+           push_notifications = excluded.push_notifications,
+           dark_theme = excluded.dark_theme`,
+        [
+          parsed.profile.username,
+          parsed.profile.phone,
+          parsed.profile.email,
+          parsed.profile.pushNotifications ? 1 : 0,
+          parsed.profile.darkTheme ? 1 : 0,
+        ]
+      );
+    }
+  });
+}

@@ -17,14 +17,19 @@ import {
   deleteAccount,
   deleteCategory,
   deleteTransaction,
+  exportBackupJson,
+  exportTransactionsCsv,
   getAccounts,
   getBudgetSummaries,
   getCategories,
   getRecentTransactions,
   getTotalBalance,
   getUserProfile,
+  restoreBackupJson,
   TransactionWithMeta,
+  updateAccount,
   updateCategoryBudget,
+  updateTransaction,
   updateUserProfile,
 } from '../db/repositories';
 import { useTheme } from '../theme';
@@ -44,8 +49,13 @@ interface FinanceContextValue {
   error: string | null;
   refreshAll: (isRefresh?: boolean) => Promise<void>;
   addAccount: (input: CreateAccountInput) => Promise<void>;
+  editAccount: (accountId: number, input: CreateAccountInput) => Promise<void>;
   removeAccount: (accountId: number) => Promise<void>;
   addTransaction: (input: CreateTransactionInput) => Promise<void>;
+  editTransaction: (
+    transactionId: number,
+    input: CreateTransactionInput
+  ) => Promise<void>;
   removeTransaction: (transactionId: number) => Promise<void>;
   addCategory: (input: CreateCategoryInput) => Promise<void>;
   editCategoryBudget: (
@@ -54,6 +64,9 @@ interface FinanceContextValue {
   ) => Promise<void>;
   removeCategory: (categoryId: number) => Promise<void>;
   saveProfile: (input: Omit<UserProfile, 'id'>) => Promise<void>;
+  getExportCsv: () => Promise<string>;
+  getBackupJson: () => Promise<string>;
+  restoreFromJson: (rawJson: string) => Promise<void>;
 }
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
@@ -138,6 +151,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [refreshAll]
   );
 
+  const editAccount = useCallback(
+    async (accountId: number, input: CreateAccountInput) => {
+      await updateAccount(accountId, input);
+      await refreshAll(true);
+    },
+    [refreshAll]
+  );
+
   const removeAccount = useCallback(
     async (accountId: number) => {
       await deleteAccount(accountId);
@@ -149,6 +170,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const addTransaction = useCallback(
     async (input: CreateTransactionInput) => {
       await createTransaction(input);
+      await refreshAll(true);
+    },
+    [refreshAll]
+  );
+
+  const editTransaction = useCallback(
+    async (transactionId: number, input: CreateTransactionInput) => {
+      await updateTransaction(transactionId, input);
       await refreshAll(true);
     },
     [refreshAll]
@@ -195,6 +224,17 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [refreshAll, setDarkMode]
   );
 
+  const getExportCsv = useCallback(() => exportTransactionsCsv(), []);
+  const getBackupJson = useCallback(() => exportBackupJson(), []);
+
+  const restoreFromJson = useCallback(
+    async (rawJson: string) => {
+      await restoreBackupJson(rawJson);
+      await refreshAll(true);
+    },
+    [refreshAll]
+  );
+
   const value = useMemo<FinanceContextValue>(
     () => ({
       accounts,
@@ -210,13 +250,18 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       error,
       refreshAll,
       addAccount,
+      editAccount,
       removeAccount,
       addTransaction,
+      editTransaction,
       removeTransaction,
       addCategory,
       editCategoryBudget,
       removeCategory,
       saveProfile,
+      getExportCsv,
+      getBackupJson,
+      restoreFromJson,
     }),
     [
       accounts,
@@ -232,13 +277,18 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       error,
       refreshAll,
       addAccount,
+      editAccount,
       removeAccount,
       addTransaction,
+      editTransaction,
       removeTransaction,
       addCategory,
       editCategoryBudget,
       removeCategory,
       saveProfile,
+      getExportCsv,
+      getBackupJson,
+      restoreFromJson,
     ]
   );
 
