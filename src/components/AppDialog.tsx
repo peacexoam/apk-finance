@@ -108,7 +108,12 @@ export function AppDialog({
             {message}
           </Text>
 
-          <View style={styles.actionsRow}>
+          <View
+            style={[
+              styles.actionsRow,
+              actions.length > 2 && styles.actionsWrap,
+            ]}
+          >
             {actions.map((action, idx) => {
               const isDanger = action.variant === 'danger';
               const isSecondary = action.variant === 'secondary';
@@ -189,6 +194,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
     width: '100%',
+  },
+  actionsWrap: {
+    flexWrap: 'wrap',
   },
   actionBtn: {
     flex: 1,

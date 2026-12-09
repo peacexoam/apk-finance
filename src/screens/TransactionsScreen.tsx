@@ -62,12 +62,14 @@ export function TransactionsScreen() {
     error,
     refreshAll,
     addTransaction,
+    editTransaction,
     removeTransaction,
   } = useFinance();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<FilterOption>('all');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingTx, setEditingTx] = useState<TransactionWithMeta | null>(null);
   const [selectedTx, setSelectedTx] = useState<TransactionWithMeta | null>(
     null
   );
@@ -268,6 +270,7 @@ export function TransactionsScreen() {
               });
               return;
             }
+            setEditingTx(null);
             setShowAddModal(true);
           }}
           style={({ pressed }) => [
@@ -465,8 +468,18 @@ export function TransactionsScreen() {
         visible={showAddModal}
         accounts={accounts}
         categories={categories}
-        onClose={() => setShowAddModal(false)}
-        onSubmit={addTransaction}
+        editingTransaction={editingTx}
+        onClose={() => {
+          setShowAddModal(false);
+          setEditingTx(null);
+        }}
+        onSubmit={async (input) => {
+          if (editingTx) {
+            await editTransaction(editingTx.id, input);
+          } else {
+            await addTransaction(input);
+          }
+        }}
       />
 
       <AppDialog
@@ -481,6 +494,18 @@ export function TransactionsScreen() {
             label: 'Tutup',
             variant: 'secondary',
             onPress: () => setSelectedTx(null),
+          },
+          {
+            label: 'Edit',
+            variant: 'primary',
+            onPress: () => {
+              const target = selectedTx;
+              setSelectedTx(null);
+              if (target) {
+                setEditingTx(target);
+                setShowAddModal(true);
+              }
+            },
           },
           {
             label: 'Hapus',

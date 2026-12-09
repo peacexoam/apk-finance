@@ -8,7 +8,10 @@ import {
 } from 'react-native';
 import { BottomSheetModal } from './BottomSheetModal';
 import { CurrencyInput } from './CurrencyInput';
-import { CreateTransactionInput } from '../db/repositories';
+import {
+  CreateTransactionInput,
+  TransactionWithMeta,
+} from '../db/repositories';
 import {
   radius,
   spacing,
@@ -17,12 +20,16 @@ import {
   useTheme,
 } from '../theme';
 import { Account, Category, TransactionType } from '../types/finance';
-import { parseCurrencyInput } from '../utils/formatters';
+import {
+  formatThousandsInput,
+  parseCurrencyInput,
+} from '../utils/formatters';
 
 interface TransactionModalProps {
   visible: boolean;
   accounts: Account[];
   categories: Category[];
+  editingTransaction?: TransactionWithMeta | null;
   onClose: () => void;
   onSubmit: (input: CreateTransactionInput) => Promise<void>;
 }
@@ -37,6 +44,7 @@ export function TransactionModal({
   visible,
   accounts,
   categories,
+  editingTransaction,
   onClose,
   onSubmit,
 }: TransactionModalProps) {
@@ -63,28 +71,49 @@ export function TransactionModal({
 
   useEffect(() => {
     if (visible) {
-      const today = new Date().toISOString().slice(0, 10);
-      setType('expense');
-      setTitle('');
-      setAmountText('');
-      setAccountId(accounts[0]?.id ?? null);
-      setToAccountId(accounts[1]?.id ?? accounts[0]?.id ?? null);
-      const firstExpense = categories.find((c) => c.type === 'expense');
-      setCategoryId(firstExpense?.id ?? null);
-      setDate(today);
-      setNote('');
+      if (editingTransaction) {
+        setType(editingTransaction.type);
+        setTitle(editingTransaction.title);
+        setAmountText(
+          formatThousandsInput(String(Math.round(editingTransaction.amount)))
+        );
+        setAccountId(editingTransaction.accountId);
+        setToAccountId(
+          editingTransaction.toAccountId ??
+            accounts[1]?.id ??
+            accounts[0]?.id ??
+            null
+        );
+        setCategoryId(editingTransaction.categoryId);
+        setDate(editingTransaction.date.slice(0, 10));
+        setNote(editingTransaction.note ?? '');
+      } else {
+        const today = new Date().toISOString().slice(0, 10);
+        setType('expense');
+        setTitle('');
+        setAmountText('');
+        setAccountId(accounts[0]?.id ?? null);
+        setToAccountId(accounts[1]?.id ?? accounts[0]?.id ?? null);
+        const firstExpense = categories.find((c) => c.type === 'expense');
+        setCategoryId(firstExpense?.id ?? null);
+        setDate(today);
+        setNote('');
+      }
       setError(null);
     }
-  }, [visible, accounts, categories]);
+  }, [visible, editingTransaction, accounts, categories]);
 
   useEffect(() => {
     if (type === 'transfer') {
       setCategoryId(null);
-    } else {
+    } else if (
+      !categoryId ||
+      !categories.some((c) => c.id === categoryId && c.type === type)
+    ) {
       const firstMatch = categories.find((c) => c.type === type);
       setCategoryId(firstMatch?.id ?? null);
     }
-  }, [type, categories]);
+  }, [type, categories, categoryId]);
 
   const handleSave = async () => {
     const parsedAmount = parseCurrencyInput(amountText);
@@ -140,8 +169,12 @@ export function TransactionModal({
   return (
     <BottomSheetModal
       visible={visible}
-      title="Tambah Transaksi"
-      subtitle="Catat pemasukan, pengeluaran, atau transfer"
+      title={editingTransaction ? 'Edit Transaksi' : 'Tambah Transaksi'}
+      subtitle={
+        editingTransaction
+          ? 'Perbarui detail transaksi dan saldo otomatis menyesuaikan'
+          : 'Catat pemasukan, pengeluaran, atau transfer'
+      }
       icon="swap-horizontal-outline"
       onClose={onClose}
     >
@@ -396,7 +429,11 @@ export function TransactionModal({
                   { color: components.buttonPrimary.textColor },
                 ]}
               >
-                {submitting ? 'Menyimpan...' : 'Simpan Transaksi'}
+                {submitting
+                  ? 'Menyimpan...'
+                  : editingTransaction
+                    ? 'Simpan Perubahan'
+                    : 'Simpan Transaksi'}
               </Text>
             </Pressable>
     </BottomSheetModal>
