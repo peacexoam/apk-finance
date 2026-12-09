@@ -66,3 +66,45 @@ export function parseCurrencyInput(formatted: string): number {
   const digits = formatted.replace(/[^0-9]/g, '');
   return digits ? Number(digits) : 0;
 }
+
+/** Susun pesan notifikasi peringatan budget berdasarkan pengeluaran bulan ini */
+export function buildBudgetAlertSummary(
+  budgets: { category: { name: string }; spent: number; limit: number }[],
+  showBalance: boolean
+): {
+  tone: 'success' | 'warning' | 'danger';
+  title: string;
+  message: string;
+} {
+  const alerts: string[] = [];
+  let hasOver = false;
+
+  for (const item of budgets) {
+    const status = getBudgetStatus(item.spent, item.limit);
+    if (status === 'over_budget' || status === 'near_limit') {
+      if (status === 'over_budget') {
+        hasOver = true;
+      }
+      const tag = status === 'over_budget' ? 'Melebihi' : 'Hampir Batas';
+      const amounts = showBalance
+        ? `${formatRupiah(item.spent)} / ${formatRupiah(item.limit)}`
+        : '*** / ***';
+      alerts.push(`• ${item.category.name} (${tag}): ${amounts}`);
+    }
+  }
+
+  if (alerts.length === 0) {
+    return {
+      tone: 'success',
+      title: 'Semua Budget Aman',
+      message:
+        'Tidak ada kategori yang mendekati atau melebihi batas anggaran bulan ini.',
+    };
+  }
+
+  return {
+    tone: hasOver ? 'danger' : 'warning',
+    title: 'Peringatan Budget',
+    message: alerts.join('\n'),
+  };
+}

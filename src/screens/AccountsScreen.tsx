@@ -32,7 +32,11 @@ import {
   useTheme,
 } from '../theme';
 import { Account, AccountType } from '../types/finance';
-import { formatDateID, formatRupiah } from '../utils/formatters';
+import {
+  buildBudgetAlertSummary,
+  formatDateID,
+  formatRupiah,
+} from '../utils/formatters';
 
 type AccountsNavProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'Accounts'>,
@@ -55,6 +59,7 @@ export function AccountsScreen() {
   const { colors, components } = useTheme();
   const {
     accounts,
+    budgets,
     recentTransactions,
     totalBalance,
     showBalance,
@@ -73,6 +78,7 @@ export function AccountsScreen() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [showTransfer, setShowTransfer] = useState(false);
   const [dialogInfo, setDialogInfo] = useState<{
+    tone: 'info' | 'success' | 'warning' | 'danger';
     title: string;
     message: string;
   } | null>(null);
@@ -166,13 +172,7 @@ export function AccountsScreen() {
             accessibilityRole="button"
             accessibilityLabel="Notifikasi"
             hitSlop={touchTarget.hitSlop}
-            onPress={() =>
-              setDialogInfo({
-                title: 'Notifikasi',
-                message:
-                  'Peringatan batas budget akan muncul di sini saat mendekati limit.',
-              })
-            }
+            onPress={() => setDialogInfo(buildBudgetAlertSummary(budgets, showBalance))}
             style={({ pressed }) => [
               styles.iconButton,
               {
@@ -280,6 +280,7 @@ export function AccountsScreen() {
           onPress={() => {
             if (accounts.length < 2) {
               setDialogInfo({
+                tone: 'warning',
                 title: 'Transfer Belum Tersedia',
                 message:
                   'Minimal harus ada 2 akun untuk melakukan transfer antar akun.',
@@ -546,7 +547,7 @@ export function AccountsScreen() {
 
       <AppDialog
         visible={dialogInfo !== null}
-        tone="info"
+        tone={dialogInfo?.tone ?? 'info'}
         title={dialogInfo?.title ?? ''}
         message={dialogInfo?.message ?? ''}
         onClose={() => setDialogInfo(null)}

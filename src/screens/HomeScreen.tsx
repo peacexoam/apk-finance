@@ -28,7 +28,12 @@ import {
   useTheme,
 } from '../theme';
 import { BudgetStatus } from '../types/finance';
-import { formatDateID, formatRupiah, getBudgetStatus } from '../utils/formatters';
+import {
+  buildBudgetAlertSummary,
+  formatDateID,
+  formatRupiah,
+  getBudgetStatus,
+} from '../utils/formatters';
 
 type HomeNavProp = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'Home'>,
@@ -134,6 +139,8 @@ export function HomeScreen() {
       </View>
     );
   }
+
+  const budgetAlert = buildBudgetAlertSummary(budgets, showBalance);
 
   return (
     <ScrollView
@@ -488,10 +495,10 @@ export function HomeScreen() {
 
       <AppDialog
         visible={notifOpen}
-        tone="info"
+        tone={budgetAlert.tone}
         icon="notifications-outline"
-        title="Notifikasi"
-        message="Peringatan batas budget akan muncul di sini saat pengeluaran mendekati atau melewati limit."
+        title={budgetAlert.title}
+        message={budgetAlert.message}
         onClose={() => setNotifOpen(false)}
         actions={[{ label: 'Mengerti', onPress: () => setNotifOpen(false) }]}
       />
