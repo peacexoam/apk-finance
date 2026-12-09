@@ -16,7 +16,11 @@ import {
   useTheme,
 } from '../theme';
 import { Account, AccountType } from '../types/finance';
-import { formatRupiah, parseCurrencyInput } from '../utils/formatters';
+import {
+  formatRupiah,
+  formatThousandsInput,
+  parseCurrencyInput,
+} from '../utils/formatters';
 
 const ACCOUNT_TYPES: { value: AccountType; label: string }[] = [
   { value: 'cash', label: 'Tunai' },
@@ -27,18 +31,22 @@ const ACCOUNT_TYPES: { value: AccountType; label: string }[] = [
 
 interface CreateAccountModalProps {
   visible: boolean;
+  editingAccount?: Account | null;
   onClose: () => void;
   onSubmit: (input: {
     name: string;
     type: AccountType;
     balance: number;
   }) => Promise<void>;
+  onDelete?: (accountId: number) => void;
 }
 
 export function CreateAccountModal({
   visible,
+  editingAccount,
   onClose,
   onSubmit,
+  onDelete,
 }: CreateAccountModalProps) {
   const { colors, components } = useTheme();
   const [name, setName] = useState('');
@@ -49,12 +57,20 @@ export function CreateAccountModal({
 
   useEffect(() => {
     if (visible) {
-      setName('');
-      setType('bank');
-      setBalanceText('');
+      if (editingAccount) {
+        setName(editingAccount.name);
+        setType(editingAccount.type);
+        setBalanceText(
+          formatThousandsInput(String(Math.round(editingAccount.balance)))
+        );
+      } else {
+        setName('');
+        setType('bank');
+        setBalanceText('');
+      }
       setError(null);
     }
-  }, [visible]);
+  }, [visible, editingAccount]);
 
   const handleSave = async () => {
     const trimmed = name.trim();
@@ -85,8 +101,12 @@ export function CreateAccountModal({
   return (
     <BottomSheetModal
       visible={visible}
-      title="Tambah Akun Baru"
-      subtitle="Pisahkan saldo tunai, bank, atau e-wallet"
+      title={editingAccount ? 'Edit & Sesuaikan Akun' : 'Tambah Akun Baru'}
+      subtitle={
+        editingAccount
+          ? 'Ubah nama, jenis, atau sesuaikan saldo aktual akun'
+          : 'Pisahkan saldo tunai, bank, atau e-wallet'
+      }
       icon="wallet-outline"
       onClose={onClose}
     >
@@ -147,7 +167,7 @@ export function CreateAccountModal({
             </View>
 
             <Text style={[styles.label, { color: colors.textPrimary }]}>
-              Saldo Awal
+              {editingAccount ? 'Saldo Aktual (Rekonsiliasi)' : 'Saldo Awal'}
             </Text>
             <CurrencyInput
               value={balanceText}
@@ -179,9 +199,32 @@ export function CreateAccountModal({
                   { color: components.buttonPrimary.textColor },
                 ]}
               >
-                {submitting ? 'Menyimpan...' : 'Simpan Akun'}
+                {submitting
+                  ? 'Menyimpan...'
+                  : editingAccount
+                    ? 'Simpan Perubahan'
+                    : 'Simpan Akun'}
               </Text>
             </Pressable>
+
+            {editingAccount && onDelete && (
+              <Pressable
+                accessibilityRole="button"
+                disabled={submitting}
+                onPress={() => onDelete(editingAccount.id)}
+                style={({ pressed }) => [
+                  styles.deleteBtn,
+                  {
+                    borderColor: colors.expense,
+                    opacity: submitting ? 0.6 : pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Text style={[styles.deleteText, { color: colors.expense }]}>
+                  Hapus Akun
+                </Text>
+              </Pressable>
+            )}
     </BottomSheetModal>
   );
 }
@@ -440,6 +483,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   submitText: {
+    ...typography.bodyMedium,
+  },
+  deleteBtn: {
+    marginTop: spacing.xs,
+    marginBottom: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    minHeight: touchTarget.minSize,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteText: {
     ...typography.bodyMedium,
   },
 });

@@ -31,7 +31,7 @@ import {
   typography,
   useTheme,
 } from '../theme';
-import { AccountType } from '../types/finance';
+import { Account, AccountType } from '../types/finance';
 import { formatDateID, formatRupiah } from '../utils/formatters';
 
 type AccountsNavProp = CompositeNavigationProp<
@@ -63,10 +63,14 @@ export function AccountsScreen() {
     error,
     refreshAll,
     addAccount,
+    editAccount,
+    removeAccount,
     addTransaction,
   } = useFinance();
 
   const [showAddAccount, setShowAddAccount] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [showTransfer, setShowTransfer] = useState(false);
   const [dialogInfo, setDialogInfo] = useState<{
     title: string;
@@ -244,7 +248,10 @@ export function AccountsScreen() {
       <View style={styles.actionRow}>
         <Pressable
           accessibilityRole="button"
-          onPress={() => setShowAddAccount(true)}
+          onPress={() => {
+            setEditingAccount(null);
+            setShowAddAccount(true);
+          }}
           style={({ pressed }) => [
             styles.actionBtn,
             {
@@ -340,13 +347,19 @@ export function AccountsScreen() {
             {accounts.map((acc) => {
               const meta = ACCOUNT_TYPE_META[acc.type];
               return (
-                <View
+                <Pressable
                   key={acc.id}
-                  style={[
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setEditingAccount(acc);
+                    setShowAddAccount(true);
+                  }}
+                  style={({ pressed }) => [
                     styles.rowCard,
                     {
                       backgroundColor: colors.surface,
                       borderColor: colors.border,
+                      opacity: pressed ? 0.8 : 1,
                     },
                   ]}
                 >
@@ -382,7 +395,7 @@ export function AccountsScreen() {
                   >
                     {showBalance ? formatRupiah(acc.balance) : '***'}
                   </Text>
-                </View>
+                </Pressable>
               );
             })}
           </View>
@@ -492,8 +505,23 @@ export function AccountsScreen() {
 
       <CreateAccountModal
         visible={showAddAccount}
-        onClose={() => setShowAddAccount(false)}
-        onSubmit={addAccount}
+        editingAccount={editingAccount}
+        onClose={() => {
+          setShowAddAccount(false);
+          setEditingAccount(null);
+        }}
+        onSubmit={async (input) => {
+          if (editingAccount) {
+            await editAccount(editingAccount.id, input);
+          } else {
+            await addAccount(input);
+          }
+        }}
+        onDelete={(accountId) => {
+          setShowAddAccount(false);
+          setEditingAccount(null);
+          setConfirmDeleteId(accountId);
+        }}
       />
 
       <TransferModal
@@ -523,6 +551,32 @@ export function AccountsScreen() {
         message={dialogInfo?.message ?? ''}
         onClose={() => setDialogInfo(null)}
         actions={[{ label: 'Mengerti', onPress: () => setDialogInfo(null) }]}
+      />
+
+      <AppDialog
+        visible={confirmDeleteId !== null}
+        tone="danger"
+        title="Hapus Akun?"
+        message="Seluruh transaksi yang terkait dengan akun ini juga akan ikut terhapus."
+        onClose={() => setConfirmDeleteId(null)}
+        actions={[
+          {
+            label: 'Batal',
+            variant: 'secondary',
+            onPress: () => setConfirmDeleteId(null),
+          },
+          {
+            label: 'Ya, Hapus',
+            variant: 'danger',
+            onPress: () => {
+              const targetId = confirmDeleteId;
+              setConfirmDeleteId(null);
+              if (targetId !== null) {
+                removeAccount(targetId).catch(() => undefined);
+              }
+            },
+          },
+        ]}
       />
     </ScrollView>
   );
